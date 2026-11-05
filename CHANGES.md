@@ -1,0 +1,75 @@
+# CHANGES
+
+## Phase 1 (inspection + scaffold)
+
+### Retained unchanged (from cvts-service-desk (2) 1.zip)
+apps/api/app/** (all modules), apps/api/tests/test_smoke.py, apps/api/pyproject.toml,
+apps/web/src/** (App, main, router, layout, pages, state, lib), supabase/config.toml,
+supabase/migrations/0001–0005, supabase/seed.sql, package.json, README.md (to be rewritten).
+
+### Modified
+- apps/web/package.json: removed `@tailwindcss/oxide-win32-x64-msvc` (Windows-only; breaks Linux/macOS/CI installs).
+- .gitignore: added `.env.*` (keeping `.env.example`), `supabase/snippets/`, `coverage/`, `*.egg-info/`.
+
+### Created
+- apps/api/.env.example, apps/web/.env.example (placeholders only; replace key-shaped values from the original).
+- docs/PHASE1_INVENTORY.md.
+- Empty folders: apps/web/src/{layouts,hooks,context,utils,services,pages/{admin,agent,client,auth}}.
+
+### Excluded
+node_modules, .venv, build output, __pycache__, .pytest_cache, *.egg-info, package-lock.json (regenerate),
+apps/api/.env, apps/web/.env, supabase/.temp (contains local stack secrets), supabase/.branches, supabase/snippets, `.gitignorcode`.
+
+### Not yet imported (planned)
+From cvts-service-desk-with-service-requests.zip: service-request pages/components (to be rewired to the API; mock context, workflow constants and mock data will not be carried over).
+From CVTS-Service-Desk (2).zip: layouts, dashboards, ticket workspace components (to be decomposed and wired to the API).
+
+## Phase 2 (database foundation, auth hardening, permission architecture)
+
+Full detail: `docs/PHASE2_REPORT.md`. Status: implemented, **not verified end-to-end** (integration tests not yet run).
+
+### Created
+- Migrations: `supabase/migrations/0006_identity_groups.sql`, `0007_catalogue_requests.sql`, `0008_knowledge_change_notifications.sql`, `0009_sla_calendar_history.sql`, `0010_rls_audit_hardening.sql`
+- `supabase/scripts/grant_dev_user.sql`
+- API: `app/authz/{__init__,roles,principal,access}.py`; `app/models/{identity,history}.py`; `app/routers/{groups,attachments}.py`; `app/schemas/access.py`;
+  `app/services/{__init__,business_time,sla_rules,lifecycle_rules,ticket_lifecycle,ticket_access,identity,storage,db_errors}.py`
+- Tests: `tests/_factories.py`, `tests/test_unit_{authz,business_time,sla_rules,lifecycle_rules}.py`, `tests/integration/{__init__,conftest,_harness,test_security,test_workflow}.py`
+- Docs: `docs/{DATABASE,ROLES_AND_PERMISSIONS,TESTING,PHASE2_REPORT}.md`
+- Real (empty) frontend folders: `layouts, hooks, context, utils, services, pages/{agent,client,auth}, components/service-requests` (each with `.gitkeep`)
+
+### Modified
+- `app/auth.py` (token = identity only; DB-verified `get_principal`), `app/permissions.py` (permission dependencies), `app/config.py` (+`ATTACHMENT_ROOT`), `app/main.py` (new routers, CORS headers restricted),
+  `app/models/{__init__,ticket,sla}.py`, `app/routers/{auth,customers,tickets}.py` (rewritten for scope/permissions/lifecycle), `app/schemas/ticket.py`,
+  `app/services/sla_engine.py` (rewritten on top of the pure engine), `pyproject.toml` (+`tzdata`, pytest marker),
+  `tests/test_smoke.py` (replaced), `supabase/seed.sql` (groups, default SLA policy, group-routed demo tickets), `docs/PHASE1_INVENTORY.md` (status table)
+
+### Removed
+- Nothing deleted. Phase-1's mis-created `pages/{admin,agent,client,auth}` and `src/{layouts,…}` literal-name directories were removed (empty) and replaced by real folders.
+- 12 RLS policy objects dropped by migration 0010 (intentional security fix; no data touched).
+
+### Unchanged
+Migrations 0001–0005; `workflow.py`, `contacts.py`, `audit.py`, `db.py`; all frontend source.
+
+## Phase 2, round 2 (decisions + verification kit)
+
+Status: decisions implemented; **database-backed verification NOT executed** (no PostgreSQL/Docker/network in the authoring environment).
+Executed: 152 unit tests under pytest 9.1.1 (pass), SQL linter (clean), ORM-vs-schema check (clean), fault-injection checks (all detected). See `docs/PHASE2_REPORT.md` section 4.
+
+### Created
+- Migrations: `0011_security_hardening.sql`, `0012_decisions_breakglass_holidays_autoclose.sql`, `0013_tenant_isolation_gaps.sql`
+- `supabase/tests/verify_phase2.sql` (structural verification V01-V16)
+- Scripts: `scripts/verify_phase2.sh`, `scripts/verify_phase2.ps1`, `scripts/verify_rest_bypass.py`, `scripts/summarise_results.py`, `scripts/lint_sql.py`, `scripts/check_models_vs_schema.py`, `scripts/gen_roles_doc.py`
+- API: `app/authz/break_glass.py`; `app/services/{break_glass,auto_close,calendar_rules}.py`; `app/jobs/{__init__,auto_close}.py`; `app/models/notification.py`; `app/routers/{platform,admin_access,calendars}.py`; `app/schemas/admin.py`
+- Tests: `tests/test_unit_decisions.py` (38), `tests/integration/test_decisions.py` (21), `tests/integration/test_isolation_db.py` (5); `test_multiple_reopen_and_resolve_cycles_preserve_every_resolution` added to `test_workflow.py`
+- Docs: `docs/VERIFICATION_RESULTS.md` (placeholder; generated by the verification run)
+
+### Modified
+- `app/authz/roles.py` (legacy-role mapping, break-glass permission), `app/authz/principal.py` (legacy roles dormant until granted; `break_glass_session_id`), `app/auth.py` (break-glass principal path; header validated before DB; tenant claim not compared),
+  `app/config.py` (+`BREAK_GLASS_MAX_MINUTES`, `AUTO_CLOSE_INTERVAL_SECONDS`), `app/main.py` (routers, outcome middleware, optional scheduler, CORS header), `app/audit.py` (links events to a break-glass session),
+  `app/models/{audit,history,__init__}.py`, `app/services/{sla_engine,ticket_lifecycle,lifecycle_rules}.py` (service-specific holidays + recalculation; system-actor closure; reopen reference time; auto-close rules),
+  `app/schemas/ticket.py` and `app/routers/auth.py` (`/me.break_glass_session_id`), `supabase/seed.sql` (demo users, memberships, groups, contact link, manager association),
+  `tests/test_smoke.py` (sweep covers new routes; break-glass header tests), `tests/test_unit_authz.py` (platform-admin contract), `tests/integration/{_harness,test_workflow}.py`,
+  `docs/{PHASE2_REPORT,ROLES_AND_PERMISSIONS,DATABASE,TESTING,PHASE1_INVENTORY}.md`
+
+### Removed
+- Nothing.
