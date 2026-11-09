@@ -31,176 +31,18 @@ import {
   X,
   Users,
 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import TicketDetail from "./TicketDetail";
 import {
   AdminWorkspace,
   ManagerDashboard,
   RequesterPortal,
 } from "./WorkspaceScreens";
+import { useSession } from "./src/state/useSession.js";
+import { useTickets } from "./src/state/useTickets.js";
 
 const agents = ["Jordan Davis", "Morgan Chen", "Avery Patel", "Riley Thompson"];
 const groups = ["Support", "Refunds", "Logistics", "Sales"];
-
-const ticketExamples = [
-  {
-    title: "Unable to connect to the company VPN",
-    requester: "Olivia Rhye",
-    organization: "Northstar Health",
-    agent: "Jordan Davis",
-    group: "Support",
-    priority: "High",
-    status: "Open",
-    due: "Today, 2:30 PM",
-    comments: 4,
-    channel: "portal",
-    color: "bg-blue-500",
-  },
-  {
-    title: "Request access to the finance shared drive",
-    requester: "Phoenix Baker",
-    organization: "CVTS Finance",
-    agent: "Morgan Chen",
-    group: "Sales",
-    priority: "Normal",
-    status: "Pending",
-    due: "Tomorrow, 10:00 AM",
-    comments: 2,
-    channel: "email",
-    color: "bg-teal-500",
-  },
-  {
-    title: "Laptop running slowly after latest update",
-    requester: "Lana Steiner",
-    organization: "Brightpath Logistics",
-    agent: "Avery Patel",
-    group: "Support",
-    priority: "Low",
-    status: "Open",
-    due: "May 14, 4:00 PM",
-    comments: 1,
-    channel: "portal",
-    color: "bg-violet-500",
-  },
-  {
-    title: "New starter equipment setup - Marcus Lee",
-    requester: "Demi Wilkinson",
-    organization: "CVTS Human Resources",
-    agent: "Riley Thompson",
-    group: "Logistics",
-    priority: "Normal",
-    status: "New",
-    due: "May 15, 9:00 AM",
-    comments: 3,
-    channel: "phone",
-    color: "bg-amber-500",
-  },
-  {
-    title: "Monitor not detected by docking station",
-    requester: "Candice Wu",
-    organization: "Northstar Health",
-    agent: "Jordan Davis",
-    group: "Support",
-    priority: "High",
-    status: "Waiting on Customer",
-    due: "Today, 5:15 PM",
-    comments: 6,
-    channel: "email",
-    color: "bg-rose-500",
-  },
-  {
-    title: "Install approved project management software",
-    requester: "Natali Craig",
-    organization: "CVTS Operations",
-    agent: "Morgan Chen",
-    group: "Sales",
-    priority: "Normal",
-    status: "Open",
-    due: "May 16, 1:00 PM",
-    comments: 2,
-    channel: "portal",
-    color: "bg-emerald-500",
-  },
-  {
-    title: "Email delivery delayed for external recipients",
-    requester: "Drew Cano",
-    organization: "Brightpath Logistics",
-    agent: "Avery Patel",
-    group: "Support",
-    priority: "Urgent",
-    status: "In Progress",
-    due: "Today, 12:00 PM",
-    comments: 8,
-    channel: "email",
-    color: "bg-orange-500",
-  },
-  {
-    title: "Request a replacement security key",
-    requester: "Andi Lane",
-    organization: "CVTS Finance",
-    agent: "Unassigned",
-    group: "Refunds",
-    priority: "Normal",
-    status: "New",
-    due: "May 18, 11:30 AM",
-    comments: 0,
-    channel: "portal",
-    color: "bg-indigo-500",
-  },
-  {
-    title: "Shared printer showing as offline",
-    requester: "Kate Morrison",
-    organization: "Northstar Health",
-    agent: "Riley Thompson",
-    group: "Support",
-    priority: "Low",
-    status: "Waiting on Third Party",
-    due: "May 17, 3:00 PM",
-    comments: 5,
-    channel: "phone",
-    color: "bg-fuchsia-500",
-  },
-  {
-    title: "Set up access to the onboarding portal",
-    requester: "Lindsay Walton",
-    organization: "CVTS Human Resources",
-    agent: "Jordan Davis",
-    group: "Logistics",
-    priority: "Normal",
-    status: "Resolved",
-    due: "May 13, 9:30 AM",
-    comments: 3,
-    channel: "portal",
-    color: "bg-cyan-600",
-  },
-];
-
-const tickets = Array.from({ length: 98 }, (_, index) => {
-  const example = ticketExamples[index % ticketExamples.length];
-  return {
-    ...example,
-    id: `#${1048 - index}`,
-    created:
-      index === 0 ? "Created 12 min ago" : `Created ${index + 1} hours ago`,
-  };
-});
-
-const TICKET_STORAGE_KEY = "cvts-service-desk-tickets";
-
-function loadTickets() {
-  try {
-    const savedTickets = window.localStorage.getItem(TICKET_STORAGE_KEY);
-    if (!savedTickets) return tickets;
-
-    const parsedTickets = JSON.parse(savedTickets);
-    if (!Array.isArray(parsedTickets)) {
-      throw new Error("Saved ticket data must be an array.");
-    }
-    return parsedTickets;
-  } catch (error) {
-    console.error("Unable to load saved tickets from browser storage.", error);
-    return tickets;
-  }
-}
 
 const ticketViews = [
   { label: "All Pending Tickets", filter: "pending" },
@@ -217,7 +59,7 @@ const ticketViews = [
   { label: "My Response Due Today", filter: "due" },
 ];
 
-const workspaceRoles = {
+export const workspaceRoles = {
   Requester: {
     identity: "Olivia Rhye",
     initials: "OR",
@@ -707,9 +549,22 @@ function ServiceDeskDashboard({ tickets, onOpenTicket, onViewTickets }) {
   );
 }
 
-export default function AppLayout() {
-  const [workspaceRole, setWorkspaceRole] = useState("Service desk agent");
-  const [activeSection, setActiveSection] = useState("Dashboard");
+export default function AppLayout({ role }) {
+  const navigate = useNavigate();
+  const { clearRole } = useSession();
+  const currentRole = workspaceRoles[role];
+  const isRequester = role === "Requester";
+  const canCreateTickets = role !== "Requester" && role !== "Administrator";
+  const {
+    ticketData,
+    updateTicket,
+    createTicket,
+    submitPortalTicket,
+    updatePortalTicket,
+  } = useTickets(currentRole.identity);
+  const [activeSection, setActiveSection] = useState(
+    workspaceRoles[role].home,
+  );
   const [activeView, setActiveView] = useState("All Tickets");
   const [query, setQuery] = useState("");
   const [viewQuery, setViewQuery] = useState("");
@@ -719,26 +574,12 @@ export default function AppLayout() {
   const [viewSidebarOpen, setViewSidebarOpen] = useState(true);
   const [createOpen, setCreateOpen] = useState(false);
   const [detailTicket, setDetailTicket] = useState(null);
-  const [ticketData, setTicketData] = useState(loadTickets);
   const [ticketLayout, setTicketLayout] = useState("board");
   const [notice, setNotice] = useState("");
   const [newTitle, setNewTitle] = useState("");
   const [newRequester, setNewRequester] = useState("");
   const [ticketPage, setTicketPage] = useState(0);
   const pageSize = 20;
-  const currentRole = workspaceRoles[workspaceRole];
-  const isRequester = workspaceRole === "Requester";
-  const canCreateTickets =
-    workspaceRole !== "Requester" && workspaceRole !== "Administrator";
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(TICKET_STORAGE_KEY, JSON.stringify(ticketData));
-    } catch (error) {
-      console.error("Unable to save tickets to browser storage.", error);
-      setNotice("Could not save changes in this browser.");
-    }
-  }, [ticketData]);
 
   useEffect(() => {
     if (!notice) return undefined;
@@ -746,12 +587,9 @@ export default function AppLayout() {
     return () => window.clearTimeout(timeout);
   }, [notice]);
 
-  function changeWorkspaceRole(role) {
-    setWorkspaceRole(role);
-    setActiveSection(workspaceRoles[role].home);
-    setDetailTicket(null);
-    setCreateOpen(false);
-    setFiltersOpen(false);
+  function changeWorkspace() {
+    clearRole();
+    navigate("/");
   }
 
   const filteredTickets = useMemo(() => {
@@ -830,121 +668,6 @@ export default function AppLayout() {
     );
   }
 
-  function updateTicket(id, key, value) {
-    setTicketData((current) =>
-      current.map((ticket) =>
-        ticket.id === id
-          ? key === "agent" && ticket.agent !== value
-            ? {
-                ...ticket,
-                agent: value,
-                timeline: [
-                  ...(ticket.timeline ?? []),
-                  {
-                    id: `assignment-${Date.now()}`,
-                    kind: "system",
-                    text: `${currentRole.identity} assigned this ticket from ${ticket.agent} to ${value}.`,
-                    time: new Date().toLocaleString(),
-                  },
-                ],
-              }
-            : { ...ticket, [key]: value }
-          : ticket,
-      ),
-    );
-    if (key === "agent") {
-      setNotice(
-        value === "Unassigned"
-          ? `Ticket ${id} unassigned.`
-          : `Ticket ${id} assigned to ${value}.`,
-      );
-    }
-  }
-
-  function createTicket(event) {
-    event.preventDefault();
-    const requester = newRequester.trim();
-    if (!newTitle.trim() || !requester) return;
-    const nextTicket = {
-      ...ticketExamples[0],
-      id: `#${1048 + ticketData.length}`,
-      title: newTitle.trim(),
-      requester,
-      organization: "CVTS",
-      agent: "Unassigned",
-      status: "New",
-      created: "Created just now",
-      comments: 0,
-      color: "bg-sky-500",
-    };
-    setTicketData((current) => [nextTicket, ...current]);
-    setNewTitle("");
-    setNewRequester("");
-    setCreateOpen(false);
-  }
-
-  function submitPortalTicket(values) {
-    const nextTicket = {
-      ...ticketExamples[0],
-      id: `#${1048 + ticketData.length}`,
-      title: values.title,
-      requester: "Olivia Rhye",
-      organization: "Northstar Health",
-      agent: "Unassigned",
-      group: "Support",
-      priority: values.priority,
-      status: "New",
-      due: "Awaiting triage",
-      comments: 0,
-      channel: "portal",
-      color: "bg-sky-500",
-      created: "Created just now",
-      updated: "Just now",
-      type: values.type,
-      service: values.service,
-      description: values.description,
-      attachment: values.attachment,
-      publicUpdates: [
-        {
-          author: "Olivia Rhye",
-          text: values.description,
-          time: "Just now",
-          attachment: values.attachment,
-        },
-        {
-          author: "CVTS Service Desk",
-          text: "Your request has been received and routed to the triage team.",
-          time: "Just now",
-        },
-      ],
-    };
-    setTicketData((current) => [nextTicket, ...current]);
-    return nextTicket;
-  }
-
-  function updatePortalTicket(ticket, message, attachment = "") {
-    setTicketData((current) =>
-      current.map((existing) =>
-        existing.id === ticket.id
-          ? {
-              ...existing,
-              status: ticket.status ?? existing.status,
-              publicUpdates: [
-                ...(existing.publicUpdates ?? []),
-                {
-                  author: "Olivia Rhye",
-                  text: message,
-                  time: "Just now",
-                  attachment,
-                },
-              ],
-              updated: "Just now",
-            }
-          : existing,
-      ),
-    );
-  }
-
   const requesterTickets = ticketData.filter(
     (ticket) => ticket.requester === "Olivia Rhye",
   );
@@ -992,26 +715,24 @@ export default function AppLayout() {
             const previousTicket = ticketData.find(
               (ticket) => ticket.id === updated.id,
             );
-            setTicketData((current) =>
-              current.map((ticket) =>
-                ticket.id === updated.id
-                  ? {
-                      ...ticket,
-                      title: updated.title,
-                      agent: updated.agent,
-                      group: updated.group,
-                      status:
-                        updated.status === "InProgress"
-                          ? "In Progress"
-                          : updated.status,
-                      priority: updated.priority ?? ticket.priority,
-                      impact: updated.impact,
-                      urgency: updated.urgency,
-                      timeline: updated.timeline,
-                    }
-                  : ticket,
-              ),
-            );
+            const changes = {
+              title: updated.title,
+              agent: updated.agent,
+              group: updated.group,
+              status:
+                updated.status === "InProgress"
+                  ? "In Progress"
+                  : updated.status,
+              priority: updated.priority ?? previousTicket?.priority,
+              impact: updated.impact,
+              urgency: updated.urgency,
+              timeline: updated.timeline,
+            };
+            for (const [key, value] of Object.entries(changes)) {
+              if (previousTicket && previousTicket[key] !== value) {
+                updateTicket(updated.id, key, value);
+              }
+            }
             if (previousTicket && previousTicket.agent !== updated.agent) {
               setNotice(
                 updated.agent === "Unassigned"
@@ -1071,7 +792,16 @@ export default function AppLayout() {
                 <span>{label}</span>
               </button>
             );
-          })}
+          })}            <div className="flex h-8 max-w-[150px] items-center gap-1.5 rounded-lg border border-[#e2e9ef] bg-[#f7f9fb] px-2 sm:h-9 sm:max-w-none sm:gap-2 sm:px-3">
+              <Users size={14} className="shrink-0 text-[#1686c7]" />
+              <button
+                type="button"
+                onClick={changeWorkspace}
+                className="inline-flex h-7 cursor-pointer items-center rounded border border-[#e2e9ef] bg-white px-2 text-[10px] font-semibold text-[#47586a] transition hover:border-[#b8d9eb] hover:text-[#1686c7] sm:h-8 sm:px-3 sm:text-[11px]"
+              >
+                Switch workspace
+              </button>
+            </div>
           <div className="my-4 w-full border-t border-white/10" />
           <p className="px-3 text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-500">Workspace</p>
           <button type="button" onClick={() => setActiveSection("Tickets")} className="mt-2 flex h-10 w-full items-center gap-3 rounded-lg px-3 text-xs font-medium text-slate-400 transition hover:bg-white/[0.07] hover:text-white">
@@ -1087,7 +817,7 @@ export default function AppLayout() {
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-[#fbbf9d] to-[#fb7185] text-[10px] font-bold text-white">{currentRole.initials}</span>
           <span className="min-w-0">
             <span className="block truncate text-xs font-semibold">{currentRole.identity}</span>
-            <span className="block text-[10px] text-slate-500">{workspaceRole}</span>
+            <span className="block text-[10px] text-slate-500">{role}</span>
           </span>
         </button>
       </aside>
@@ -1129,20 +859,7 @@ export default function AppLayout() {
             )}
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <label className="flex h-8 max-w-[150px] items-center gap-1.5 rounded-lg border border-[#e2e9ef] bg-[#f7f9fb] px-2 sm:h-9 sm:max-w-none sm:gap-2 sm:px-3">
-              <Users size={14} className="shrink-0 text-[#1686c7]" />
-              <span className="sr-only">Demo workspace role (not sign in)</span>
-              <select
-                aria-label="Demo workspace role (not sign in)"
-                value={workspaceRole}
-                onChange={(event) => changeWorkspaceRole(event.target.value)}
-                className="max-w-[116px] cursor-pointer truncate bg-transparent text-[10px] font-semibold text-[#47586a] outline-none sm:max-w-[190px] sm:text-[11px]"
-              >
-                {Object.keys(workspaceRoles).map((role) => (
-                  <option key={role}>{role}</option>
-                ))}
-              </select>
-            </label>
+
             {activeSection === "Tickets" && (
               <label className="hidden h-9 items-center gap-2 rounded-lg border border-[#e2e9ef] bg-[#f7f9fb] px-3 transition focus-within:border-sky-300 focus-within:bg-white focus-within:ring-4 focus-within:ring-sky-50 sm:flex">
                 <Search size={15} className="text-slate-400" />
@@ -1625,7 +1342,7 @@ export default function AppLayout() {
               onUpdateTicket={updatePortalTicket}
             />
           ) : activeSection === "Manager" ? (
-            <ManagerDashboard tickets={ticketData} role={workspaceRole} />
+            <ManagerDashboard tickets={ticketData} role={role} />
           ) : (
             <AdminWorkspace />
           )}
@@ -1641,7 +1358,16 @@ export default function AppLayout() {
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4"
         >
           <form
-            onSubmit={createTicket}
+            onSubmit={(event) => {
+              event.preventDefault();
+              const title = newTitle.trim();
+              const requester = newRequester.trim();
+              if (!title || !requester) return;
+              createTicket({ title, requester });
+              setNewTitle("");
+              setNewRequester("");
+              setCreateOpen(false);
+            }}
             role="dialog"
             aria-modal="true"
             aria-labelledby="create-ticket-title"

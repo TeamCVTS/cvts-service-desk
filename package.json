@@ -1,22 +1,25 @@
 {
   "name": "cvts-service-desk",
+  "version": "0.2.0",
   "private": true,
-  "version": "1.0.0",
-  "type": "module",
+  "description": "CVTS Service Desk (multi-tenant ITSM)",
+  "workspaces": [
+    "apps/web"
+  ],
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview"
-  },
-  "dependencies": {
-    "lucide-react": "^1.61.0",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "web:dev": "npm --workspace apps/web run dev",
+    "web:build": "npm --workspace apps/web run build",
+    "web:preview": "npm --workspace apps/web run preview",
+    "supabase:start": "npx supabase start",
+    "supabase:stop": "npx supabase stop",
+    "supabase:reset": "npx supabase db reset",
+    "supabase:status": "npx supabase status",
+    "web:test": "npm --workspace apps/web run test:e2e",
+    "api:dev": "cd apps/api && uvicorn app.main:app --reload --port 8000",
+    "api:test": "cd apps/api && APP_ENV=test pytest",
+    "api:seed-users": "cd apps/api && python -m scripts.seed_users"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "^4.3.3",
-    "@vitejs/plugin-react": "^6.0.3",
-    "tailwindcss": "^4.3.3",
-    "vite": "^8.3.5"
+    "supabase": "^2.122.0"
   }
 }
