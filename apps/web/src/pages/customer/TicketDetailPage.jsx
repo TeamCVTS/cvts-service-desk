@@ -6,6 +6,7 @@ import { useAsync, useAction } from "../../lib/useAsync";
 import { formatDateTime, ticketRef } from "../../lib/format";
 import { Button, Card, ErrorNote, Page, PriorityTag, Spinner, Textarea, TicketStatus } from "../../components/ui";
 import Timeline from "../../components/ui/Timeline";
+import TicketAttachments from "../../components/ui/TicketAttachments";
 import ReasonModal from "../../components/ui/ReasonModal";
 
 export default function TicketDetailPage() {
@@ -59,6 +60,7 @@ export default function TicketDetailPage() {
       )}
 
       <Card title="What you reported"><p className="whitespace-pre-wrap text-sm text-slate-700">{tk.description}</p></Card>
+      <TicketAttachments ticketId={id} />
       <Card title="Conversation">
         <Timeline items={events} />
         {!done && (

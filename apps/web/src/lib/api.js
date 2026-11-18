@@ -56,7 +56,12 @@ const qs = (params = {}) => {
 
 export const api = {
   me: () => request("GET", "/me"),
-  dashboard: () => request("GET", "/dashboard"),
+  dashboard: () => request("GET", "/dashboard/summary"),
+  getDashboardSummary: (params = {}) => request("GET", `/dashboard/summary${qs(params)}`),
+  downloadTicketCsv: (params = {}) => request("GET", `/dashboard/export/tickets${qs(params)}`),
+  listServices: (includeInactive = false) => request("GET", `/services${qs({ include_inactive: includeInactive })}`),
+  createService: (body) => request("POST", "/services", body),
+  updateService: (id, body) => request("PATCH", `/services/${id}`, body),
   staff: () => request("GET", "/staff"),
 
   // tickets
@@ -106,4 +111,49 @@ export const api = {
   createSla: (body) => request("POST", "/sla-policies", body),
   updateSla: (id, body) => request("PATCH", `/sla-policies/${id}`, body),
   listAudit: (params) => request("GET", `/audit${qs(params)}`),
+
+  // Knowledge base
+  listArticles: (opts = {}) => request("GET", `/knowledge${qs(opts)}`),
+  getArticle: (id) => {
+    if (!id) throw new ApiError(400, "Article ID is required");
+    return request("GET", `/knowledge/${id}`);
+  },
+  createArticle: (body) => request("POST", "/knowledge", body),
+  updateArticle: (id, body) => request("PATCH", `/knowledge/${id}`, body),
+  submitArticleForReview: (id) => request("POST", `/knowledge/${id}/submit-review`),
+  publishArticle: (id) => request("POST", `/knowledge/${id}/publish`),
+  rejectArticle: (id) => request("POST", `/knowledge/${id}/reject`),
+  retireArticle: (id) => request("POST", `/knowledge/${id}/retire`),
+  submitArticleFeedback: (id, helpful, comment) => request("POST", `/knowledge/${id}/feedback`, { helpful, comment }),
+
+  // Change management
+  listChanges: (status) => request("GET", `/changes${qs({ status })}`),
+  getChange: (id) => request("GET", `/changes/${id}`),
+  createChange: (body) => request("POST", "/changes", body),
+  updateChange: (id, body) => request("PATCH", `/changes/${id}`, body),
+  changeChangeStatus: (id, status, extra = {}) => request("PATCH", `/changes/${id}/status`, { status, ...extra }),
+
+  // Priority matrix
+  getPriorityMatrix: () => request("GET", "/priority-matrix"),
+  updatePriorityMatrix: (rows) => request("PUT", "/priority-matrix", { rows }),
+
+  // Ticket attachments (multipart; do not set Content-Type manually)
+  listAttachments: async (ticketId) => request("GET", `/attachments/tickets/${ticketId}`),
+  deleteAttachment: (attachmentId) => request("DELETE", `/attachments/${attachmentId}`),
+  uploadAttachment: async (ticketId, file) => {
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) throw new ApiError(401, "Not signed in");
+    const form = new FormData();
+    form.append("file", file);
+    const res = await fetch(`${API_URL}/attachments/tickets/${ticketId}`, {
+      method: "POST", headers: { Authorization: `Bearer ${token}` }, body: form,
+    });
+    if (!res.ok) {
+      let message = res.statusText;
+      try { const json = await res.json(); message = json.detail ?? json.message ?? message; } catch { /* keep status text */ }
+      throw new ApiError(res.status, message);
+    }
+    return res.json();
+  },
 };

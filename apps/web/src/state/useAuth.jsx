@@ -75,6 +75,9 @@ export function AuthProvider({ children }) {
     setError(null);
   }, []);
 
+  const hasRole = useCallback((role) => Boolean(me?.roles?.includes(role)), [me]);
+  const isAgent = Boolean(me?.area === "admin" || me?.roles?.some((r) => ["agent", "group_lead"].includes(r)));
+
   const value = useMemo(
     () => ({
       session,
@@ -85,11 +88,13 @@ export function AuthProvider({ children }) {
       area: me?.area ?? null, // "admin" | "agent" | "customer"
       isAdmin: me?.area === "admin",
       isStaff: me?.area === "admin" || me?.area === "agent",
+      isAgent,
+      hasRole,
       isApprover: Boolean(me?.roles?.some((r) => ["tenant_admin", "platform_admin", "group_lead"].includes(r))),
       signIn,
       signOut,
     }),
-    [session, me, loading, error, signIn, signOut],
+    [session, me, loading, error, signIn, signOut, isAgent, hasRole],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

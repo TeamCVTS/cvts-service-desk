@@ -13,6 +13,18 @@ const GroupsPage = lazy(() => import("./pages/admin/GroupsPage"));
 const CataloguePage = lazy(() => import("./pages/admin/CataloguePage"));
 const SlaPage = lazy(() => import("./pages/admin/SlaPage"));
 const AuditPage = lazy(() => import("./pages/admin/AuditPage"));
+const ReportsPage = lazy(() => import("./pages/admin/ReportsPage"));
+const ServicesPage = lazy(() => import("./pages/admin/ServicesPage"));
+const ChangesPage = lazy(() => import("./pages/admin/ChangesPage"));
+const NewChangePage = lazy(() => import("./pages/admin/NewChangePage"));
+const ChangeDetailPage = lazy(() => import("./pages/admin/ChangeDetailPage"));
+const KnowledgeListPage = lazy(() => import("./pages/admin/KnowledgeListPage"));
+const KnowledgeEditorPage = lazy(() => import("./pages/admin/KnowledgeEditorPage"));
+const PriorityMatrixPage = lazy(() => import("./pages/admin/PriorityMatrixPage"));
+const KnowledgeBrowsePage = lazy(() => import("./pages/portal/KnowledgeBrowsePage"));
+const KnowledgeArticlePage = lazy(() => import("./pages/portal/KnowledgeArticlePage"));
+const ForgotPasswordPage = lazy(() => import("./pages/ForgotPasswordPage"));
+const ResetPasswordPage = lazy(() => import("./pages/ResetPasswordPage"));
 
 const AgentDashboard = lazy(() => import("./pages/agent/DashboardPage"));
 const AgentTickets = lazy(() => import("./pages/agent/TicketsPage"));
@@ -40,6 +52,8 @@ export default function AppRouter() {
       <Suspense fallback={<Spinner />}>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/" element={<Landing />} />
 
         {/* Administrators */}
@@ -52,6 +66,15 @@ export default function AppRouter() {
             <Route path="catalogue" element={<CataloguePage />} />
             <Route path="sla" element={<SlaPage />} />
             <Route path="audit" element={<AuditPage />} />
+            <Route path="reports" element={<ReportsPage />} />
+            <Route path="services" element={<ServicesPage />} />
+            <Route path="changes" element={<ChangesPage />} />
+            <Route path="changes/new" element={<NewChangePage />} />
+            <Route path="changes/:ticketId" element={<ChangeDetailPage />} />
+            <Route path="knowledge" element={<KnowledgeListPage />} />
+            <Route path="knowledge/new" element={<KnowledgeEditorPage />} />
+            <Route path="knowledge/:articleId" element={<KnowledgeEditorPage />} />
+            <Route path="priority-matrix" element={<PriorityMatrixPage />} />
           </Route>
         </Route>
 
@@ -76,6 +99,8 @@ export default function AppRouter() {
             <Route path="requests" element={<PortalRequests />} />
             <Route path="requests/new/:itemId" element={<PortalNewRequest />} />
             <Route path="requests/:id" element={<RequestDetail mode="customer" />} />
+            <Route path="knowledge" element={<KnowledgeBrowsePage />} />
+            <Route path="knowledge/:id" element={<KnowledgeArticlePage />} />
           </Route>
         </Route>
 

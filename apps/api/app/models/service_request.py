@@ -21,7 +21,7 @@ class CatalogueItem(Base, TimestampMixin):
     __tablename__ = "catalogue_item"
 
     item_id: Mapped[UUID] = mapped_column(
-        PGUUID(as_uuid=True), primary_key=True, server_default="uuid_generate_v4()"
+        PGUUID(as_uuid=True), primary_key=True, server_default="gen_random_uuid()"
     )
     tenant_id: Mapped[UUID] = mapped_column(
         PGUUID(as_uuid=True),
@@ -46,7 +46,7 @@ class ServiceRequest(Base, TimestampMixin):
     __tablename__ = "service_request"
 
     request_id: Mapped[UUID] = mapped_column(
-        PGUUID(as_uuid=True), primary_key=True, server_default="uuid_generate_v4()"
+        PGUUID(as_uuid=True), primary_key=True, server_default="gen_random_uuid()"
     )
     tenant_id: Mapped[UUID] = mapped_column(
         PGUUID(as_uuid=True),
@@ -93,7 +93,7 @@ class ServiceRequestTask(Base):
     __tablename__ = "service_request_task"
 
     task_id: Mapped[UUID] = mapped_column(
-        PGUUID(as_uuid=True), primary_key=True, server_default="uuid_generate_v4()"
+        PGUUID(as_uuid=True), primary_key=True, server_default="gen_random_uuid()"
     )
     tenant_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
     request_id: Mapped[UUID] = mapped_column(
@@ -114,7 +114,7 @@ class ServiceRequestActivity(Base):
     __tablename__ = "service_request_activity"
 
     activity_id: Mapped[UUID] = mapped_column(
-        PGUUID(as_uuid=True), primary_key=True, server_default="uuid_generate_v4()"
+        PGUUID(as_uuid=True), primary_key=True, server_default="gen_random_uuid()"
     )
     tenant_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
     request_id: Mapped[UUID] = mapped_column(

@@ -57,3 +57,36 @@ def test_areas():
     assert area_for(["group_lead"]) == "agent"
     assert area_for(["customer_manager"]) == "customer"
     assert area_for([]) is None
+
+
+def test_change_workflow_transitions():
+    from app.services.change_workflow import (
+        InvalidChangeTransition,
+        validate_change_transition,
+    )
+
+    validate_change_transition("new", "in_progress")
+    validate_change_transition("in_progress", "received")
+    validate_change_transition("received", "closed")
+    validate_change_transition("new", "cancelled")
+    with pytest.raises(InvalidChangeTransition):
+        validate_change_transition("new", "closed")
+
+
+def test_knowledge_workflow_transitions():
+    from app.services.knowledge import InvalidKBTransition, validate_kb_transition
+
+    validate_kb_transition("draft", "in_review")
+    validate_kb_transition("in_review", "published")
+    validate_kb_transition("published", "retired")
+    with pytest.raises(InvalidKBTransition):
+        validate_kb_transition("draft", "published")
+
+
+def test_priority_matrix_default_matches_original_ticket_mapping():
+    from app.services.priority_matrix import DEFAULT_MATRIX
+
+    assert DEFAULT_MATRIX[("high", "high")] == "urgent"
+    assert DEFAULT_MATRIX[("high", "low")] == "normal"
+    assert DEFAULT_MATRIX[("medium", "low")] == "low"
+    assert DEFAULT_MATRIX[("low", "low")] == "low"

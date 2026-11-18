@@ -12,7 +12,7 @@ class SlaPolicy(Base):
     __tablename__ = "sla_policy"
 
     policy_id: Mapped[UUID] = mapped_column(
-        PGUUID(as_uuid=True), primary_key=True, server_default="uuid_generate_v4()"
+        PGUUID(as_uuid=True), primary_key=True, server_default="gen_random_uuid()"
     )
     tenant_id: Mapped[UUID] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("tenant.tenant_id", ondelete="CASCADE"), nullable=False
@@ -41,7 +41,7 @@ class TicketSla(Base):
     __tablename__ = "ticket_sla"
 
     ticket_sla_id: Mapped[UUID] = mapped_column(
-        PGUUID(as_uuid=True), primary_key=True, server_default="uuid_generate_v4()"
+        PGUUID(as_uuid=True), primary_key=True, server_default="gen_random_uuid()"
     )
     ticket_id: Mapped[UUID] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("ticket.ticket_id", ondelete="CASCADE"),

@@ -13,6 +13,7 @@ from app.models.profile import ResolverGroup
 from app.models.sla import TicketSla
 from app.models.tenant import TenantMembership
 from app.models.ticket import Ticket, TicketActivity
+from app.models import Service
 from app.permissions import STAFF_ROLES, require_staff
 from app.schemas.ticket import (
     ActivityCreate,
@@ -24,6 +25,7 @@ from app.schemas.ticket import (
     TicketStatusPatch,
 )
 from app.services.contacts import get_contact_link
+from app.services.priority_matrix import resolve_priority
 from app.services.people import customer_names, group_names, user_names
 from app.services.sla_engine import create_ticket_sla, reapply_policy, refresh_sla_results
 from app.services.workflow import (
@@ -31,7 +33,6 @@ from app.services.workflow import (
     REASON_REQUIRED,
     InvalidTransition,
     allowed_next,
-    priority_from_matrix,
     validate_transition,
     CUSTOMER_TRANSITIONS,
 )
@@ -249,11 +250,22 @@ async def create_ticket(
             ).scalar_one_or_none()
             if cust is None:
                 raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Unknown customer")
-        matrix = priority_from_matrix(impact, urgency)
+        matrix = await resolve_priority(db, user.tenant_id, impact, urgency)
         if matrix and "priority" not in payload.model_fields_set:
             priority = matrix
 
     ref = await _next_ref(db, user.tenant_id)
+    if payload.service_id is not None:
+        service_result = await db.execute(
+            select(Service.service_id).where(
+                Service.service_id == payload.service_id,
+                Service.tenant_id == user.tenant_id,
+                Service.is_active.is_(True),
+            )
+        )
+        if service_result.scalar_one_or_none() is None:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Unknown or inactive service")
+
     ticket = Ticket(
         tenant_id=user.tenant_id,
         reference=ref,
@@ -271,6 +283,7 @@ async def create_ticket(
         requester_email=requester_email,
         requester_phone=requester_phone,
         group_id=group_id,
+        service_id=payload.service_id,
         created_by=user.user_id,
         updated_by=user.user_id,
     )
@@ -465,7 +478,7 @@ async def patch_ticket(
 
     new_priority = payload.priority
     if new_priority is None and ("impact" in sent or "urgency" in sent):
-        new_priority = priority_from_matrix(t.impact, t.urgency)
+        new_priority = await resolve_priority(db, user.tenant_id, t.impact, t.urgency)
     priority_changed = False
     if new_priority and new_priority != t.priority:
         before["priority"], after["priority"] = t.priority, new_priority
@@ -490,6 +503,22 @@ async def patch_ticket(
         if payload.group_reason:
             msg += f". Reason: {payload.group_reason.strip()}"
         changes.append(msg)
+
+    if "service_id" in sent and payload.service_id != t.service_id:
+        if payload.service_id is not None:
+            service_result = await db.execute(
+                select(Service.service_id).where(
+                    Service.service_id == payload.service_id,
+                    Service.tenant_id == user.tenant_id,
+                    Service.is_active.is_(True),
+                )
+            )
+            if service_result.scalar_one_or_none() is None:
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Unknown or inactive service")
+        before["service_id"] = str(t.service_id) if t.service_id else None
+        after["service_id"] = str(payload.service_id) if payload.service_id else None
+        t.service_id = payload.service_id
+        changes.append("Service classification updated")
 
     if not changes:
         return (await _to_outs(db, user, [t]))[0]
@@ -558,6 +587,16 @@ async def add_activity(
         t.first_response_at = datetime.now(timezone.utc)
         await db.flush()
         await refresh_sla_results(db, t)
+
+    await db.flush()
+    await AuditWriter(db).record(
+        tenant_id=user.tenant_id,
+        actor_id=user.user_id,
+        entity_type="ticket_activity",
+        entity_id=activity.activity_id,
+        action="create_activity",
+        after={"ticket_id": str(t.ticket_id), "kind": activity.kind},
+    )
 
     if user.is_customer and t.status == "waiting_on_requester":
         t.status = "in_progress"

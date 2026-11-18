@@ -1,6 +1,6 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
-  Building2, ClipboardList, FileClock, Gauge, Home, LayoutGrid, LogOut, Shield, ShoppingBag, Ticket, Timer, Users, UsersRound,
+  BarChart3, BookOpen, Building2, ClipboardList, FileClock, Gauge, GitPullRequest, Home, LayoutGrid, LogOut, Server, Shield, ShoppingBag, Ticket, Timer, Users, UsersRound, Workflow,
 } from "lucide-react";
 import { useAuth } from "../../state/useAuth";
 import { initials } from "../../lib/format";
@@ -15,6 +15,11 @@ const NAV = {
     { to: "/admin/catalogue", label: "Service catalogue", icon: ShoppingBag },
     { to: "/admin/sla", label: "SLA policies", icon: Timer },
     { to: "/admin/audit", label: "Audit log", icon: FileClock },
+    { to: "/admin/reports", label: "Manager reports", icon: BarChart3 },
+    { to: "/admin/services", label: "Services", icon: Server },
+    { to: "/admin/knowledge", label: "Knowledge base", icon: BookOpen },
+    { to: "/admin/changes", label: "Change management", icon: GitPullRequest },
+    { to: "/admin/priority-matrix", label: "Priority matrix", icon: Workflow },
     { heading: "Service desk work" },
     { to: "/agent/tickets", label: "Tickets", icon: Ticket },
     { to: "/agent/requests", label: "Requests", icon: ClipboardList },
@@ -28,6 +33,7 @@ const NAV = {
     { to: "/portal", label: "Home", icon: Home, end: true },
     { to: "/portal/tickets", label: "My tickets", icon: Ticket },
     { to: "/portal/requests", label: "My requests", icon: ClipboardList },
+    { to: "/portal/knowledge", label: "Knowledge base", icon: BookOpen },
   ],
 };
 const TITLE = { admin: "Administration", agent: "Service desk", customer: "Support portal" };

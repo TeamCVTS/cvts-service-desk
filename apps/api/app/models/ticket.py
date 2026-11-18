@@ -12,7 +12,7 @@ class Ticket(Base):
     __tablename__ = "ticket"
 
     ticket_id: Mapped[UUID] = mapped_column(
-        PGUUID(as_uuid=True), primary_key=True, server_default="uuid_generate_v4()"
+        PGUUID(as_uuid=True), primary_key=True, server_default="gen_random_uuid()"
     )
     tenant_id: Mapped[UUID] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("tenant.tenant_id", ondelete="CASCADE"), nullable=False
@@ -42,6 +42,11 @@ class Ticket(Base):
     requester_phone: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     group_id: Mapped[UUID | None] = mapped_column(PGUUID(as_uuid=True), nullable=True)
+    service_id: Mapped[UUID | None] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("service.service_id", ondelete="SET NULL"),
+        nullable=True,
+    )
 
     # No ForeignKey to auth.users — that table is outside our models.
     # The DB-level FK constraint still exists (created in migration 0003);
@@ -76,7 +81,7 @@ class TicketActivity(Base):
     __tablename__ = "ticket_activity"
 
     activity_id: Mapped[UUID] = mapped_column(
-        PGUUID(as_uuid=True), primary_key=True, server_default="uuid_generate_v4()"
+        PGUUID(as_uuid=True), primary_key=True, server_default="gen_random_uuid()"
     )
     tenant_id: Mapped[UUID] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("tenant.tenant_id", ondelete="CASCADE"), nullable=False

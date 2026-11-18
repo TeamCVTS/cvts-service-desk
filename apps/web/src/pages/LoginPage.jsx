@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { homeFor, useAuth } from "../state/useAuth";
 
@@ -51,7 +51,10 @@ export default function LoginPage() {
         <button disabled={busy} className="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#1686c7] text-sm font-semibold text-white hover:bg-[#1277b1] disabled:opacity-60">
           {busy && <Loader2 size={15} className="animate-spin" />} Sign in
         </button>
-        <p className="mt-4 text-center text-[11px] text-slate-400">Your administrator or service desk creates your account.</p>
+        <div className="mt-4 flex items-center justify-between gap-2 text-[11px]">
+          <Link to="/forgot-password" className="font-semibold text-[#1686c7] hover:underline">Forgot password?</Link>
+          <span className="text-right text-slate-400">Your administrator or service desk creates your account.</span>
+        </div>
       </form>
     </div>
   );

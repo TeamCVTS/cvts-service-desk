@@ -25,7 +25,7 @@ class ResolverGroup(Base, TimestampMixin):
     __tablename__ = "resolver_group"
 
     group_id: Mapped[UUID] = mapped_column(
-        PGUUID(as_uuid=True), primary_key=True, server_default="uuid_generate_v4()"
+        PGUUID(as_uuid=True), primary_key=True, server_default="gen_random_uuid()"
     )
     tenant_id: Mapped[UUID] = mapped_column(
         PGUUID(as_uuid=True),

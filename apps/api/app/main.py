@@ -3,7 +3,10 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import models  # noqa: F401  (register every model before FKs resolve)
 from app.config import get_settings
-from app.routers import audit_log, auth, catalogue, customers, dashboard, groups
+from app.routers import (
+    attachments, audit_log, auth, catalogue, changes, customers, dashboard,
+    groups, knowledge, priority_matrix, services,
+)
 from app.routers import service_requests, sla, tickets, users
 
 settings = get_settings()
@@ -33,6 +36,11 @@ for r in (
     sla.router,
     dashboard.router,
     audit_log.router,
+    knowledge.router,
+    changes.router,
+    priority_matrix.router,
+    attachments.router,
+    services.router,
 ):
     app.include_router(r)
 

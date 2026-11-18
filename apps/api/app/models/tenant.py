@@ -12,7 +12,7 @@ class Tenant(Base, TimestampMixin):
     __tablename__ = "tenant"
 
     tenant_id: Mapped[UUID] = mapped_column(
-        PGUUID(as_uuid=True), primary_key=True, server_default="uuid_generate_v4()"
+        PGUUID(as_uuid=True), primary_key=True, server_default="gen_random_uuid()"
     )
     slug: Mapped[str] = mapped_column(String, unique=True, nullable=False)
     name: Mapped[str] = mapped_column(String, nullable=False)
@@ -28,7 +28,7 @@ class TenantMembership(Base, TimestampMixin):
     __table_args__ = (UniqueConstraint("user_id", "tenant_id", "role"),)
 
     membership_id: Mapped[UUID] = mapped_column(
-        PGUUID(as_uuid=True), primary_key=True, server_default="uuid_generate_v4()"
+        PGUUID(as_uuid=True), primary_key=True, server_default="gen_random_uuid()"
     )
     user_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
     tenant_id: Mapped[UUID] = mapped_column(

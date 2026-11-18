@@ -8,6 +8,7 @@ import { LEVELS, PRIORITIES, REASON_REQUIRED, TICKET_ACTION } from "../../lib/wo
 import { Button, Card, ErrorNote, Field, Page, PriorityTag, Select, Spinner, Textarea, TicketStatus } from "../../components/ui";
 import SlaBadge from "../../components/ui/SlaBadge";
 import Timeline from "../../components/ui/Timeline";
+import TicketAttachments from "../../components/ui/TicketAttachments";
 import ReasonModal from "../../components/ui/ReasonModal";
 
 export default function TicketDetailPage() {
@@ -16,6 +17,7 @@ export default function TicketDetailPage() {
   const acts = useAsync(() => api.listActivities(id), [id]);
   const team = useAsync(() => api.staff(), []);
   const groups = useAsync(() => api.listGroups(), []);
+  const services = useAsync(() => api.listServices(true), []);
   const act = useAction();
   const [modal, setModal] = useState(null);   // {to}  | {group}
   const [reply, setReply] = useState("");
@@ -69,6 +71,7 @@ export default function TicketDetailPage() {
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
           <Card title="Description"><p className="whitespace-pre-wrap text-sm text-slate-700">{tk.description}</p></Card>
+          <TicketAttachments ticketId={id} />
           {tk.resolution_summary && <Card title="Resolution" className="border-emerald-200"><p className="whitespace-pre-wrap text-sm text-slate-700">{tk.resolution_summary}</p></Card>}
           <Card title="Conversation">
             <Timeline items={events} />
@@ -111,6 +114,12 @@ export default function TicketDetailPage() {
                   }}>
                   <option value="">Not routed</option>
                   {(groups.data ?? []).filter((g) => g.is_active).map((g) => <option key={g.group_id} value={g.group_id}>{g.name}</option>)}
+                </Select>
+              </Field>
+              <Field label="Service">
+                <Select value={tk.service_id ?? ""} disabled={act.busy} onChange={(e) => refresh(() => api.patchTicket(id, { service_id: e.target.value || null }))}>
+                  <option value="">Not specified</option>
+                  {(services.data ?? []).map((service) => <option key={service.service_id} value={service.service_id}>{service.name}</option>)}
                 </Select>
               </Field>
               <div className="grid grid-cols-2 gap-3">

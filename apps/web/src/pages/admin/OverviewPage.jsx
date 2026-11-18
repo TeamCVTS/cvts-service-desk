@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Building2, FileClock, ShoppingBag, Timer, Users, UsersRound } from "lucide-react";
+import { BarChart3, Building2, FileClock, Server, ShoppingBag, Timer, Users, UsersRound } from "lucide-react";
 import { PageHeader } from "../../components/ui";
 import { DashboardView } from "../agent/DashboardPage";
 
@@ -10,6 +10,8 @@ const SHORTCUTS = [
   { to: "/admin/catalogue", label: "Service catalogue", icon: ShoppingBag, text: "Forms, approvals, tasks" },
   { to: "/admin/sla", label: "SLA policies", icon: Timer, text: "Response and resolution targets" },
   { to: "/admin/audit", label: "Audit log", icon: FileClock, text: "Who changed what" },
+  { to: "/admin/reports", label: "Manager reports", icon: BarChart3, text: "Filtered metrics and CSV exports" },
+  { to: "/admin/services", label: "Services", icon: Server, text: "Classify tickets by service" },
 ];
 
 export default function OverviewPage() {

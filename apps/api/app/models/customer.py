@@ -12,7 +12,7 @@ class CustomerOrganisation(Base, TimestampMixin):
     __table_args__ = (UniqueConstraint("tenant_id", "code"),)
 
     customer_id: Mapped[UUID] = mapped_column(
-        PGUUID(as_uuid=True), primary_key=True, server_default="uuid_generate_v4()"
+        PGUUID(as_uuid=True), primary_key=True, server_default="gen_random_uuid()"
     )
     tenant_id: Mapped[UUID] = mapped_column(
         PGUUID(as_uuid=True),
@@ -36,7 +36,7 @@ class CustomerSite(Base, TimestampMixin):
     __tablename__ = "customer_site"
 
     site_id: Mapped[UUID] = mapped_column(
-        PGUUID(as_uuid=True), primary_key=True, server_default="uuid_generate_v4()"
+        PGUUID(as_uuid=True), primary_key=True, server_default="gen_random_uuid()"
     )
     tenant_id: Mapped[UUID] = mapped_column(
         PGUUID(as_uuid=True),
@@ -58,7 +58,7 @@ class CustomerContact(Base, TimestampMixin):
     __tablename__ = "customer_contact"
 
     contact_id: Mapped[UUID] = mapped_column(
-        PGUUID(as_uuid=True), primary_key=True, server_default="uuid_generate_v4()"
+        PGUUID(as_uuid=True), primary_key=True, server_default="gen_random_uuid()"
     )
     tenant_id: Mapped[UUID] = mapped_column(
         PGUUID(as_uuid=True),

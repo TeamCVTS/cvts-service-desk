@@ -442,9 +442,19 @@ async def toggle_task(
     ).scalar_one_or_none()
     if t is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Task not found")
+    before_done = t.done
     t.done = payload.done
     t.done_by = user.user_id if payload.done else None
     t.done_at = datetime.now(timezone.utc) if payload.done else None
+    await AuditWriter(db).record(
+        tenant_id=user.tenant_id,
+        actor_id=user.user_id,
+        entity_type="service_request_task",
+        entity_id=t.task_id,
+        action="toggle_task",
+        before={"done": before_done},
+        after={"done": t.done, "request_id": str(r.request_id)},
+    )
     await db.commit()
     await db.refresh(r)
     return (await _build(db, user, [r]))[0]
@@ -497,7 +507,17 @@ async def add_note(
     r = await _get_for_user(db, request_id, user)
     if user.is_customer and payload.kind == "internal":
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Customers cannot add internal notes")
-    db.add(_event(user, r, payload.kind, body=payload.body.strip()))
+    event = _event(user, r, payload.kind, body=payload.body.strip())
+    db.add(event)
+    await db.flush()
+    await AuditWriter(db).record(
+        tenant_id=user.tenant_id,
+        actor_id=user.user_id,
+        entity_type="service_request_activity",
+        entity_id=event.activity_id,
+        action="create_activity",
+        after={"request_id": str(r.request_id), "kind": event.kind},
+    )
     await db.commit()
     await db.refresh(r)
     return (await _build(db, user, [r]))[0]

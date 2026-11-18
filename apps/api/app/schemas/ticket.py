@@ -17,6 +17,7 @@ class TicketCreate(BaseModel):
     customer_id: UUID | None = None
     requester_contact_id: UUID | None = None
     group_id: UUID | None = None
+    service_id: UUID | None = None
 
 
 class TicketOut(BaseModel):
@@ -40,6 +41,7 @@ class TicketOut(BaseModel):
     requester_phone: str | None
     group_id: UUID | None = None
     group_name: str | None = None
+    service_id: UUID | None = None
     assignee_user_id: UUID | None
     assignee_name: str | None = None
     resolution_summary: str | None
@@ -79,6 +81,7 @@ class TicketPatch(BaseModel):
     group_id: UUID | None = None
     clear_group: bool = False
     group_reason: str | None = None
+    service_id: UUID | None = None
 
 
 class ActivityCreate(BaseModel):
