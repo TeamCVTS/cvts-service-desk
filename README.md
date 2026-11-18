@@ -1,364 +1,411 @@
 # CVTS Service Desk
 
-A simple multi-tenant service desk (ITSM) with three separate areas, built on
-**React (Vite + Tailwind) - FastAPI (Python) - Supabase (Postgres + Auth)**.
+A multi-tenant IT Service Management (ITSM) application for managing incidents, service requests, change records, knowledge articles, attachments, service-level targets and operational reporting.
 
-| Area | Who (roles) | Route | Can do |
+**Repository:** `TeamCVTS/cvts-service-desk`  
+**Primary branch:** `main`  
+**Stack:** React + Vite, FastAPI, PostgreSQL, Supabase Auth and Supabase Storage  
+**Documentation:** [System specification](docs/SYSTEM_SPECIFICATION.md) · [AI developer context](AI_CONTEXT.md)
+
+> **Project status — 18 November 2026:** The integrated source code has been pushed to GitHub. Migrations `0001`–`0009` have been applied to the designated hosted Supabase project. The application has been run locally, but a fresh full test run, production frontend build, complete regression pass, public deployment and real-client pilot have not yet been confirmed. Do not interpret a successful Git push or applied migration as proof of production readiness.
+
+---
+
+## 1. What the system provides
+
+The application has three role-based work areas:
+
+| Area | Route | Main users | Main responsibilities |
 |---|---|---|---|
-| **Admin** | `tenant_admin` | `/admin` | Users and roles, customers and contacts, resolver groups, service catalogue (forms, approval rule, fulfilment tasks), SLA policies, audit log, plus all agent work |
-| **Agent** | `agent`, `group_lead` | `/agent` | Dashboard, ticket queue (filters, assign, triage, SLA clocks, internal notes), service requests (fulfilment checklist). Group leads can also **approve** requests |
-| **Customer** | `requester`, `customer_manager` | `/portal` | Report a problem, request services from the catalogue, follow progress, confirm or reopen a resolution. Requesters see their own items; customer managers see their whole organisation |
+| Administration | `/admin` | `tenant_admin` | Manage users, customers, contacts, resolver groups, catalogue, SLA policies, priority matrix and audit records; access staff workflows |
+| Agent workspace | `/agent` | `agent`, `group_lead` | Work ticket queues, triage and assign tickets, communicate with customers, manage service requests, fulfil tasks, manage change records and work with knowledge content |
+| Customer portal | `/portal` | `requester`, `customer_manager` | Submit incidents and service requests, view permitted records, follow progress, reply, and confirm or reopen resolved tickets |
 
----
+The API, not the frontend, is the authority for authentication, tenant isolation and permissions.
 
-## Project status (read this first)
+## 2. Implemented functionality
 
-**Last updated:** November 2026
+The following capabilities are present in the integrated source code. Their presence does not mean every end-to-end scenario has been freshly regression-tested.
 
-| Item | State |
-|---|---|
-| Existing baseline (API, workflows, SLA, approvals, admin) | Previously reported as 33 passing API tests; not rerun in this merge environment |
-| Existing web app | Previously reported as 8 screen tests; not rerun in this merge environment |
-| Feature integration | Knowledge base, change management, attachments, configurable priority matrix and password-reset screens ported into source |
-| Production database (hosted Supabase) | Migrations 0001-0007 previously applied; new migration 0008 is **not yet applied** |
-| First tenant, SLA defaults, first admin | Previously created in production; not rechecked in this task |
-| Code on GitHub | Not pushed as part of this task |
-| **Deployed to a public host** | **Not verified.** No deployment performed |
-| Email notifications | Not built |
-| Expanded reporting dashboard | Not ported; existing dashboard retained |
-| Real-client pilot | Not started |
+### Identity, access and tenancy
+- Supabase Authentication sign-in and JWT verification by the API.
+- Database-backed tenant membership and role resolution.
+- Separate admin, agent and customer route areas.
+- Server-side permission checks and tenant-scoped data access.
+- User activation/deactivation checks at API access time.
+- Password recovery/reset screens and change-password entry point are integrated; Supabase redirect and email-provider configuration must be verified per environment.
 
-See [What is left to do](#what-is-left-to-do) for the prioritised backlog.
+### Ticket and incident management
+- Create tickets from permitted staff and customer workflows.
+- Ticket queues, filtering, assignment, triage and priority handling.
+- Impact/urgency-to-priority mapping, including tenant-configurable priority matrix.
+- Resolver group routing and transfer history with required reasons.
+- Status transitions and required reasons for applicable waiting/cancellation states.
+- Public customer replies separated from internal notes.
+- Resolution summary, customer confirmation and reopening.
+- Ticket activity/history and SLA information.
 
----
+### Service catalogue and service requests
+- Catalogue items with configurable form fields and fulfilment tasks.
+- Draft, published and retired catalogue states.
+- Versioned catalogue content; submitted requests retain their submitted answers/version context.
+- Customer portal service-request submission.
+- Approval/rejection with comments and decision history.
+- Fulfilment checklist, task completion and request activity history.
+- Cancellation/rejection reasons and server-side prevention of fulfilment after rejection.
 
+### Knowledge management
+- Knowledge article authoring and revision/version handling.
+- Draft, review, publish and retire lifecycle.
+- Audience visibility and customer portal browsing/reading.
+- Article feedback.
+- Server-side checks are required for publication and article visibility; do not rely on frontend filtering.
 
-## Elias feature-branch merge (November 2026)
+### Change management
+- Change records associated with tickets.
+- Change detail data and the implemented simplified workflow.
+- Current workflow is intentionally limited; full change assessment, approval, scheduling-conflict management and post-implementation review remain future work.
 
-The feature archive was ported into the current application without replacing
-its database-backed authentication, `/admin` / `/agent` / `/portal` route
-structure, ticket workflows, service-request workflows, or migrations `0001`
-through `0007`.
+### Attachments
+- Ticket attachment API and UI integration.
+- Private Supabase Storage bucket design (`ticket-attachments`).
+- Restricted file types and size handling, visibility controls, authorization checks and short-lived signed downloads.
+- Verify the bucket and its settings in each Supabase environment. Malware/virus scanning is not implemented.
 
-**Integrated into source code:**
+### Dashboard and reporting
+- Dashboard summary endpoint and agent/admin dashboard integration.
+- Ticket volume, SLA, age-band and workload summaries.
+- Dashboard filtering and additional operational metrics, including change and knowledge summaries where supported by the current API response.
+- CSV export capability where exposed by the current reporting UI/API.
+- The dashboard should be treated as operational reporting, not a fully reconciled management information system until metrics are tested against known ticket samples.
 
-- Knowledge base: tenant-scoped articles, versioned content, draft/review/
-  publish/retire workflow, audience filtering, portal browsing and feedback.
-- Change management: change details attached to the existing `ticket` record,
-  with the agreed simplified workflow `new -> in_progress -> received -> closed`
-  and cancellation as a side branch.
-- Attachments: private Supabase Storage bucket, 10 MB allow-list, signed download
-  URLs, tenant/ticket access checks, API routes, and upload/list UI on ticket detail.
-- Priority matrix: tenant-specific impact x urgency mapping, admin screen, and
-  integration into ticket create/triage while retaining the original score-based
-  fallback for tenants without a saved matrix.
-- Password self-service: forgot-password and reset-password screens using the
-  existing Supabase Auth client.
+### Audit and workflows
+- Audit trail for important administrative and workflow actions.
+- Server-owned ticket and service-request state transitions.
+- Workflow state and allowed-next-action information should come from the API.
 
-**Not integrated:** Elias's replacement authentication, replacement router,
-conflicting `0006` / `0007` migrations, its separate `service` table assumption,
-and its expanded reporting dashboard. The current dashboard remains intact.
+## 3. Technology and prerequisites
 
-**Verification status:** Python source compilation passed. Full API tests could
-not run because `asyncpg` is not installed in the available environment; the web
-build was not run because dependencies are not installed. Migration `0008` has
-not been applied to the production database. Do not treat the features as
-production-verified until the migration, API tests, frontend build, and manual
-flows have been checked. See `ELIAS_FEATURE_REVIEW.md`.
+Install the following before development:
 
----
+| Requirement | Recommended baseline | Purpose |
+|---|---|---|
+| Git | Current stable version | Clone, branch and version control |
+| Node.js | 20 LTS or newer compatible LTS | Vite frontend and root npm scripts |
+| npm | Version bundled with Node.js | Install frontend dependencies |
+| Python | 3.11 or newer; use the version supported by `apps/api/pyproject.toml` | FastAPI backend |
+| Docker Desktop | Required for local Supabase stack | Local Postgres, Auth and Storage services |
+| Supabase CLI | Use through `npx supabase` or the project-pinned version | Local Supabase and migrations |
+| Code editor | VS Code recommended | Development |
+| Browser | Current Chrome, Edge or Firefox | Frontend testing |
 
-## How this project came to be (history)
+You also need access to a Supabase project for hosted development. Obtain its URL, publishable/anon key, database connection string and API-only service key from the project administrator. Never commit credentials.
 
-This repository is a merge of three separate pieces of earlier work:
+**Use the repository's lockfiles and manifests as the source of truth.** Do not globally install arbitrary versions of React, Vite, FastAPI, SQLAlchemy or other libraries. `npm install` and `pip install -e ".[dev]"` install the declared dependencies.
 
-1. **A full-stack baseline**: FastAPI + Supabase + React with incidents, customers and SLA. Its service requests existed only as front-end mock data.
-2. **The same baseline plus a mock service-requests UI.** This was the newest, so it became the base.
-3. **A front-end-only UI prototype** (demo role picker, mock tickets in `localStorage`). Its ideas were carried over (impact/urgency priority matrix, dashboard, age bands) but its code was not.
+## 4. Repository structure
 
-What was changed in the merge:
+The repository is a monorepo. The important locations are:
 
-* **Service requests are now real**: catalogue, approval, fulfilment checklist, activity timeline, all in the database and API (migration `0007`).
-* **Roles are enforced on the server.** The API reads tenant and roles from the database (`tenant_membership`) on every request instead of trusting claims in the token. Role changes and deactivation take effect immediately.
-* **Admin / agent / customer separation** added to both API (`require_admin`, `require_staff`, customer scoping) and UI (route guards, per-area navigation, lazy-loaded screens).
-* **Admin tooling that did not exist**: user management, groups, catalogue editor, SLA policies, audit log (migration `0006` for users and groups).
-* **Bugs fixed**: the resolve-ticket button failed on first click (stale state); status dropdown offered invalid transitions; SLA was not re-timed when priority changed; cancelled tickets were not excluded from SLA; a Windows-only dependency broke installs on other systems; `.env` files had been included in the source zips.
-
-A fourth set of patches was reviewed and **deliberately not merged**: a "Batch 1/2 cutover" for the UI prototype written against a *different* backend (permission matrix, `X-Active-Role` header, `/me` returning permissions). Ideas taken from it: sign out on a 401, re-check access when the tab regains focus, load only the code for the user's own area. If someone later wants the "Manager workspace" or `X-Active-Role` role-switching, it would have to be ported onto this backend.
-
----
-
-## How access is enforced
-
-* The browser signs in with Supabase Auth and sends the JWT to the API.
-* The API verifies the JWT (ES256 via the project's JWKS endpoint, or HS256 with the JWT secret), then loads the user's tenant and roles from `tenant_membership`.
-* Every endpoint checks the user's area, and every query is filtered by `tenant_id`. Hiding menu items is cosmetic: a hand-typed URL or API call gets 403/404.
-* Postgres RLS is enabled with tenant-scoped read policies as a backstop. The API connects with a privileged role, so the **API checks are the primary control**.
-* Internal notes never leave the service desk.
-* Approvals: only `tenant_admin` or `group_lead` can approve, and **never their own request**.
-* An administrator cannot remove their own admin access or deactivate themselves, and the last active admin cannot be removed.
-* The audit log is append-only.
-* A user belongs to **one tenant** (their earliest active membership).
-
----
-
-## Repository layout
-
+```text
+CVTS-Service-Desk/
+├── apps/
+│   ├── api/
+│   │   ├── app/
+│   │   │   ├── routers/       # HTTP endpoints
+│   │   │   ├── services/      # Business rules and workflows
+│   │   │   ├── models/        # Database models
+│   │   │   ├── schemas/       # Request/response validation
+│   │   │   └── ...
+│   │   ├── scripts/           # Controlled setup/admin scripts
+│   │   ├── tests/             # Backend tests
+│   │   └── pyproject.toml     # Python dependencies and tooling
+│   └── web/
+│       ├── src/
+│       │   ├── pages/         # Admin, agent, customer/portal screens
+│       │   ├── components/    # Shared layout and UI
+│       │   ├── state/         # Authentication/application state
+│       │   └── lib/           # API client and shared helpers
+│       └── ...
+├── supabase/
+│   ├── migrations/            # Ordered database migrations
+│   └── seed.sql               # Local/demo data only, if present
+├── package.json               # Root scripts and frontend workspace setup
+├── package-lock.json          # Locked npm dependency tree
+├── README.md
+├── AI_CONTEXT.md
+└── docs/
+    └── SYSTEM_SPECIFICATION.md
 ```
-apps/api/            FastAPI
-  app/routers/       tickets, service_requests, customers, users, groups,
-                     catalogue, sla, dashboard, audit_log, auth (/me),
-                     knowledge, changes, priority_matrix, attachments
-  app/services/      workflow.py (ticket states), sr_workflow.py (request states),
-                     sla_engine.py, supabase_admin.py, people.py, contacts.py
-  app/models/        SQLAlchemy models
-  app/schemas/       Pydantic request/response models
-  scripts/           seed_users.py (demo users OR first admin)
-  tests/             pytest suite + fake_supabase.py (local stand-in for Supabase Auth)
-apps/web/src/
-  pages/{admin,agent,customer,shared}/
-  components/{layout,ui}/   state/useAuth.jsx   lib/api.js
-  test/              vitest screen tests (run against a live API)
-supabase/
-  migrations/        0001-0007 (see below)
-  seed.sql           DEMO DATA, local development only
-```
 
-### Migrations
+Some filenames and subfolders may evolve. Inspect the current repository rather than creating duplicate modules based on this overview.
 
-| File | Adds |
-|---|---|
-| 0001-0005 | Tenancy, customers, tickets, requester portal fields, SLA |
-| 0006 | `user_profile`, `resolver_group`, `group_member` |
-| 0007 | `catalogue_item`, `service_request` (+ tasks, activities), `tenant_sr_seq`, `next_sr_ref()` |
-| 0008 | Knowledge articles/versions/feedback, change details, tenant priority matrix, `received` ticket status, private attachment storage bucket |
+## 5. Get the project running locally
 
-Migrations 0006 and 0007 use `gen_random_uuid()`, **not** `uuid_generate_v4()`. On hosted Supabase the `uuid-ossp` functions live in the `extensions` schema and the CLI session cannot see them; the first push failed on this. Keep using `gen_random_uuid()` in new migrations.
-
----
-
-## Local development
-
-Prerequisites: Node 20+, Python 3.11+ (3.14 works), **Docker Desktop running** (the Supabase CLI needs it).
+### 5.1 Clone and install root dependencies
 
 ```powershell
+git clone https://github.com/TeamCVTS/cvts-service-desk.git
+cd cvts-service-desk
+
+node --version
+npm --version
+python --version
+git status
+
 npm install
-npx supabase start            # prints API URL, anon key, service key, JWT secret
-npx supabase db reset         # applies migrations + seed.sql (DEMO tenant "cvts")
-
-cd apps\api
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
-copy .env.example .env        # paste the values printed by `supabase start`
-.\.venv\Scripts\python.exe -m scripts.seed_users          # demo logins (local only)
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
-
-# new terminal, repo root
-copy apps\web\.env.example apps\web\.env
-npm run web:dev               # http://localhost:5173
 ```
 
-Tip: call the virtualenv's Python directly (`.\.venv\Scripts\python.exe ...`) instead of relying on `activate`; it avoids picking up another project's environment.
+Use the `main` branch unless the project owner specifies another branch.
 
-### Demo logins: LOCAL DEVELOPMENT ONLY
+### 5.2 Start local Supabase
 
-`seed_users.py` (without `--admin-only`) creates these accounts, all with the **published** password `ChangeMe123!`:
-
-`admin@cvts.demo`, `lead@cvts.demo`, `agent@cvts.demo`, `agent2@cvts.demo`, `customer@cvts.demo`, `manager@cvts.demo`.
-
-> **Never run `seed_users.py` without `--admin-only`, and never load `seed.sql`, against production.** They exist only on a local database. The production system has only the accounts created in the Users screen.
-
-### Tests
+Make sure Docker Desktop is running, then from the repository root:
 
 ```powershell
-# API: needs a Postgres with migrations applied. Use a scratch DB, not production:
-# tests create throw-away tenants and the append-only audit table means cleanup is best effort.
-cd apps\api
-$env:APP_ENV="test"; .\.venv\Scripts\python.exe -m pytest
+npx supabase start
+```
 
-# Screens: drive the real pages against a running API with demo users seeded (local only)
+The CLI prints local Supabase credentials and service URLs. Keep these local values private.
+
+For a **new disposable local database only**, apply the migrations and local seed data:
+
+```powershell
+npx supabase db reset
+```
+
+This command resets the local Supabase database and reapplies the repository migrations and seed script. It deletes local database contents. **Never run `supabase db reset` against a hosted/production project.**
+
+If you do not want to run Docker/local Supabase, use an approved development Supabase project and configure the API and web environment files for that project. Do not use production data for development or tests.
+
+### 5.3 Configure the API
+
+Open a new PowerShell terminal:
+
+```powershell
+cd cvts-service-desk\apps\api
+
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+```
+
+If the repository's `pyproject.toml` requires a different supported Python version, use that version instead of `3.11`.
+
+Create the API environment file from the checked-in example:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+If `.env.example` is not present in the current branch, inspect the API settings/configuration code and ask the maintainer for the required variable names. Do not invent values or copy production secrets into a developer machine.
+
+The API configuration normally requires:
+
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | PostgreSQL connection string using the async SQLAlchemy/asyncpg driver |
+| `SUPABASE_URL` | Supabase project URL |
+| `SUPABASE_SERVICE_KEY` | Supabase service-role/secret key; API server only |
+| `SUPABASE_JWT_SECRET` | JWT verification fallback/configuration where required by the application |
+| `APP_CORS_ORIGINS` | Comma-separated allowed frontend origins |
+| `APP_ENV` | Environment selector such as `local`, `test` or `production` |
+
+For hosted Supabase, use the database connection option compatible with the async driver. Follow the repository's current configuration and Supabase connection guidance; do not assume a pooler mode or host value.
+
+Start the API from `apps/api`:
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+API base URL: `http://127.0.0.1:8000`  
+Interactive API documentation, if enabled: `http://127.0.0.1:8000/docs`
+
+### 5.4 Configure and start the web app
+
+Open another terminal at the repository root:
+
+```powershell
+Copy-Item apps\web\.env.example apps\web\.env
+```
+
+Set the values required by the web application:
+
+| Variable | Purpose |
+|---|---|
+| `VITE_SUPABASE_URL` | Same development Supabase project URL |
+| `VITE_SUPABASE_ANON_KEY` | Supabase publishable/anon key only |
+| `VITE_API_URL` | API base URL, for local development normally `http://127.0.0.1:8000` |
+
+Start the frontend:
+
+```powershell
+npm run web:dev
+```
+
+Open the local URL printed by Vite (normally `http://localhost:5173`).
+
+**Never put `SUPABASE_SERVICE_KEY`, a database password or JWT signing secret in a `VITE_` variable.** Vite variables are included in the browser bundle.
+
+### 5.5 Local users
+
+Use the repository's current local-only user seeding instructions, if provided under `apps/api/scripts/` or the README history. Demo accounts and passwords must be treated as local-only credentials.
+
+Do not assume that demo accounts exist in a hosted Supabase project. Create test users in a disposable development environment. Never run demo seeding against production.
+
+## 6. Tests and build checks
+
+Run checks from the repository root or the relevant app directory as shown.
+
+### Backend tests
+
+```powershell
+cd apps\api
+$env:APP_ENV = "test"
+.\.venv\Scripts\python.exe -m pytest
+```
+
+Use a disposable test database with the required migrations. Do not run destructive test setup against production.
+
+### Frontend tests
+
+From the repository root:
+
+```powershell
 npm run web:test
 ```
 
-The API tests cover role separation, tenant isolation, customer-to-customer isolation, ticket and request workflows (reasons, SLA re-timing, approval rules, self-approval), user management and admin lock-out protection. The test harness replaces Supabase Auth with `tests/fake_supabase.py`; they have **not** been wired into CI yet.
+Check the current `package.json` scripts if a script name differs. The screen tests may require the API and a test identity/data setup.
 
----
+### Frontend production build
 
-## Production setup: what was actually done
+```powershell
+npm run web:build
+```
 
-Record of the first production setup, so it can be repeated or audited.
+### Completion evidence
 
-1. **Separate Supabase project** for this system (the organisation has another Supabase project for an unrelated system; do not share a database).
-2. **Schema check:** queried `information_schema.columns` on the empty-ish project. Tables from migrations 0001-0005 already existed and matched the code exactly; 0006/0007 were missing.
-3. **Applied migrations:** `npx supabase link --project-ref <ref>` then `npx supabase db push`. The first attempt failed on `uuid_generate_v4()` (see Migrations); fixed and re-pushed.
-4. **Created the tenant and default SLA policies** in the Supabase SQL Editor:
-   ```sql
-   with t as (
-     insert into public.tenant (slug, name, status, time_zone)
-     values ('cvts', 'CVTS', 'active', 'Africa/Johannesburg')
-     returning tenant_id
-   )
-   insert into public.sla_policy (tenant_id, name, priority, response_minutes, resolution_minutes)
-   select t.tenant_id, v.name, v.priority, v.resp, v.reso
-   from t, (values
-     ('Default',          null,     480, 4320),
-     ('Urgent incidents', 'urgent',  30,  240),
-     ('High priority',    'high',   120,  480),
-     ('Normal priority',  'normal', 480, 2880),
-     ('Low priority',     'low',   1440, 7200)
-   ) as v(name, priority, resp, reso);
-   ```
-   These targets are placeholders (minutes, 24/7 clock).
-5. **Created the first administrator:**
-   `python -m scripts.seed_users --admin-only --email <email> --password <password> --name <name>`
-6. **Configured `apps/api/.env`** (never commit; see variables below) and `apps/web/.env`.
-7. **Signed in as admin and configured the system in the UI:** groups, two catalogue services (Software install - needs approval; Password reset - no approval), a customer and contact, a group lead, an agent and a customer login. A request was run end to end (customer submits, agent sends for approval, group lead approves, agent fulfils and closes) and a ticket was raised and worked. All worked.
+For a release candidate, record:
+- Exact commit hash tested.
+- Python and Node versions.
+- Migration status.
+- Backend test result.
+- Frontend test result.
+- Frontend build result.
+- Manual test scenarios completed.
+- Known failures and deferred items.
 
-### Environment variables
+A successful dev-server startup is not a substitute for these checks.
 
-**API (`apps/api/.env`, or host environment variables):**
+## 7. Database migrations
 
-| Variable | Notes |
-|---|---|
-| `DATABASE_URL` | `postgresql+asyncpg://postgres.<ref>:<password>@<pooler-host>:5432/postgres`. Use the **Session pooler** (port 5432) from *Connect*, not the Transaction pooler (6543), which the async driver does not work with. Use a password without `@ # / :` characters or percent-encode them. |
-| `SUPABASE_URL` | `https://<ref>.supabase.co` |
-| `SUPABASE_SERVICE_KEY` | Secret / service-role key. **API host only.** |
-| `SUPABASE_JWT_SECRET` | Legacy JWT secret if the project shows one; otherwise any non-empty value (tokens are then verified via JWKS). |
-| `APP_CORS_ORIGINS` | Comma-separated web origins, e.g. `https://desk.example.com` |
-| `APP_ENV` | `local` / `production` (`test` makes the DB pool single-use for pytest) |
+The current repository's integrated migration sequence is `0001` through `0009`. The two latest integrated migrations are:
 
-**Web (`apps/web/.env`):** `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (publishable key only, never the secret key), `VITE_API_URL`.
-
-### Gotchas met along the way
-
-* `supabase start` fails with "failed to connect to the docker API" if Docker Desktop is not running.
-* If `pip install -e .` says there is no `pyproject.toml`, you are in the repo root: the API is in `apps/api`.
-* `getaddrinfo failed` from the seed script means `DATABASE_URL` still contained the `<pooler-host>` placeholder (or the IPv6-only direct host, or a password with special characters).
-* `db push` runs each migration in one transaction; a failed migration leaves nothing behind.
-* In `seed_users.py`, "auth user ... exists (password reset)" is normal on a second run.
-* Passwords were pasted into chat during setup. **Treat any password that appeared in a chat or command history as compromised and change it** (Admin -> Users -> key icon).
-
----
-
-## Before real clients use it (checklist)
-
-- [ ] Change the admin password to a long unique one (any password shared in chat is burned)
-- [ ] Supabase: **Authentication -> Sign In / Providers -> turn off "Allow new users to sign up"**
-- [ ] Review SLA targets (Admin -> SLA policies) against what is actually promised to clients
-- [ ] Remove test customers, users and tickets, or accept they appear in dashboards
-- [ ] Deploy API and web over HTTPS (below), set `APP_CORS_ORIGINS` to the web origin
-- [ ] Enable Supabase backups and **test one restore**
-- [ ] Check git history for committed secrets: `git log --all --oneline -- "*.env"`; rotate anything real
-- [ ] Keep the GitHub repo private
-
-### Deployment plan (not done yet)
-
-* **API:** a container/Python host (Render, Railway or Fly.io). Start command `uvicorn app.main:app --host 0.0.0.0 --port $PORT`, install with `pip install .`. Set the API environment variables above.
-* **Web:** Vercel, Netlify or Cloudflare Pages. Build `npm run web:build`, output `apps/web/dist`, SPA fallback to `index.html`. Set the three `VITE_` variables, with `VITE_API_URL` pointing at the hosted API.
-* **Domains:** e.g. `desk.<domain>` (web) and `api.<domain>` (API), both HTTPS.
-* Keep the service key and JWT secret on the API host only.
-* Sessions use Supabase's default storage (localStorage). For session-only storage, pass `auth: { storage: window.sessionStorage }` in `apps/web/src/lib/supabase.js`.
-
----
-
-## What is left to do
-
-Ordered by importance for real use.
-
-### 1. Needed for a safe launch
-1. **Deploy** API and web (above) and add basic uptime monitoring and error alerts.
-2. **Email notifications** (new ticket, agent reply, resolved, approval requested, request decided). Currently nobody is told anything; people must check the portal. Suggested: a background worker or API task plus a transactional email provider (Resend/Postmark), with a per-user opt-out.
-3. **Verify password self-service:** forgot/reset screens are now integrated with Supabase Auth; configure and test the Supabase recovery redirect URL and email template.
-4. **CI:** run the API tests (Postgres service container) and the web build on every push.
-5. **Production seed script:** a safe alternative to `seed.sql` (default SLA policies, no fake data).
-
-### 2. Important soon after
-6. **Verify attachments:** API, private Storage bucket and ticket-detail upload/list/download UI are integrated. Apply migration 0008, create/check the private bucket, and test tenant and ticket ownership plus allowed file types and size limits.
-7. **Business-hours and holiday SLA calendars.** SLA currently runs on 24/7 clock time, so a Friday-night ticket looks overdue by Monday. Needs per-tenant working hours, holidays and pause rules (waiting on requester).
-8. **SLA for service requests.** Only tickets have SLA clocks; requests have none.
-9. **Deactivation also at the Auth level.** Deactivating a user removes API access (403) but the Supabase Auth account still exists and can sign in. Consider banning the auth user too.
-10. **Inactive customers are not enforced.** Setting a customer to `inactive` does not stop their users raising tickets.
-11. **Dashboard performance.** `routers/dashboard.py` computes in Python over all tickets; move to SQL views if volume grows beyond a few thousand rows.
-
-### 3. Product features not built
-12. Knowledge base enhancements: article-to-ticket linking, review-date reminders, images/attachments in articles, and separate author/approver roles.
-13. Change management enhancements: assessment/approval, scheduling conflict checks, change classes, and post-implementation review.
-14. Per-customer catalogue visibility and per-customer approvers.
-15. Customer-facing branding and multi-tenant provisioning UI; a tenant switcher (a user currently belongs to one tenant).
-16. Break-glass access for a platform administrator (role `platform_admin` exists but has no UI).
-17. Kanban board view of tickets, and CSV export/report pages beyond the dashboard.
-18. Email-to-ticket intake.
-19. Service-scoped SLA policies (`sla_policy.service_id` is reserved but unused).
-20. Notification and UI polish: pagination on long lists, bulk actions, saved filters.
-
-### Known limitations to keep in mind
-* Ticket list endpoints cap results (500 by default) and have no paging.
-* The ticket "customer" type restrictions: customers can only raise incidents; requests go through the catalogue.
-* Editing a catalogue service saves a new version; requests already submitted keep the answers they were given.
-* `tests/fake_supabase.py` stores passwords in plain text and is for local testing only.
-
----
-
-## Quick reference: who can do what
-
-| Action | Customer (requester) | Customer manager | Agent | Group lead | Admin |
-|---|---|---|---|---|---|
-| Raise ticket / request | yes | yes | yes (for a contact) | yes | yes |
-| See own tickets and requests | yes | yes (whole organisation) | all | all | all |
-| See internal notes | no | no | yes | yes | yes |
-| Assign, triage, change priority | no | no | yes | yes | yes |
-| Confirm or reopen a resolved ticket | yes | yes | n/a | n/a | n/a |
-| Approve / reject a request | no | no | **no** | yes (not own) | yes (not own) |
-| Fulfil requests (tasks) | no | no | yes | yes | yes |
-| Manage users, customers, groups, catalogue, SLA | no | no | read only | read only | yes |
-| Audit log | no | no | no | no | yes |
-
-
-## Elias feature integration — November 2026
-
-The Elias feature branch has been selectively integrated while preserving the
-existing CVTS application architecture and database-backed tenant membership
-checks.
-
-Integrated feature areas:
-- Knowledge base: versioned articles, draft/review/publish/retire workflow,
-  audience controls, customer portal browsing and feedback.
-- Change management: change records use the existing ticket table and the
-  simplified `new -> in_progress -> received -> closed` workflow.
-- Ticket attachments: private Supabase Storage, tenant/ticket access checks,
-  signed downloads and a 10 MB MIME allow-list.
-- Tenant-configurable impact/urgency priority matrix, with the existing score
-  mapping retained as the fallback.
-- Manager reports: period, customer, resolver group and service filters,
-  operational/SLA/knowledge metrics, and filtered CSV export.
-- Tenant-owned services: administrators can create, edit and deactivate
-  services; tickets can be classified against an active service.
-- Password recovery pages use Supabase Auth's recovery flow.
-
-New forward-only migrations:
 - `0008_knowledge_changes_priority.sql`
 - `0009_services_dashboard.sql`
 
-Do not replace the existing migrations `0001-0007` with Elias's conflicting
-migration files. Apply migrations `0008` and `0009` only after backup and
-testing against a development Supabase database. The new migration files have
-not been applied to production as part of this work.
+The designated hosted Service Desk Supabase project was linked and migrations `0001`–`0009` were successfully applied on 18 November 2026. The project is separate from other CVTS Supabase projects. Confirm the selected project before any database operation.
 
-Audit events cover ticket and service-request state changes, assignments,
-triage/classification, service administration, catalogue/customer/user/group/
-SLA changes, knowledge article lifecycle and feedback, change lifecycle,
-priority-matrix changes, and attachment operations. Ticket replies/notes and
-service-request comments also remain in their respective activity timelines;
-the audit event stores the activity kind and parent reference rather than
-copying the comment body.
+For a hosted environment, inspect migration status and database schema first. Use:
 
-Verification status for this integration:
-- Python syntax compilation: passed.
-- Backend test suite: not run; test collection stops because `asyncpg` is not
-  installed in the current environment.
-- Frontend production build: not run; dependencies could not be installed in
-  the available offline/time-limited environment. The installed Node version
-  is below some package engine requirements.
-- Database migrations and workflows: not run against a live or disposable
-  Supabase database.
-- GitHub push and deployment: not performed.
+```powershell
+npx supabase migration list --linked
+npx supabase db push --linked
+```
+
+Only run these after confirming the CLI is linked to the intended project and reviewing the pending migration files. Never use `db reset` on a hosted database. Never edit a migration that has already been applied; add a new numbered migration instead.
+
+New SQL should use `gen_random_uuid()` rather than relying on `uuid_generate_v4()` unless the database environment explicitly guarantees the extension/schema.
+
+## 8. Current completion and outstanding work
+
+### Implemented in source
+
+- [x] Multi-area React application (admin, agent and customer portal).
+- [x] FastAPI backend and Supabase/PostgreSQL persistence.
+- [x] Supabase sign-in and API JWT verification.
+- [x] Database-backed membership/role resolution.
+- [x] Tenant-scoped access checks in the API.
+- [x] Ticket/incident workflow and activity history.
+- [x] Resolver groups, assignment, transfer and triage.
+- [x] Service catalogue and service-request workflow.
+- [x] Request approval and fulfilment tasks.
+- [x] SLA policies and ticket SLA calculations.
+- [x] Tenant-configurable impact/urgency priority matrix.
+- [x] Knowledge article lifecycle and portal reading.
+- [x] Ticket attachments and private storage integration.
+- [x] Change detail/workflow integration.
+- [x] Password recovery/reset UI integration.
+- [x] Dashboard summary/filter integration and reporting features.
+- [x] Audit trail and administrative screens.
+- [x] Fixes for the knowledge article route parameter, dashboard summary endpoint and agent dashboard response-shape integration.
+
+### Database and repository state
+
+- [x] Migrations `0001`–`0009` present in the integrated project history.
+- [x] Migrations `0001`–`0009` applied to the designated hosted Supabase project on 18 November 2026.
+- [x] Integrated changes pushed to `TeamCVTS/cvts-service-desk`, branch `main`.
+- [ ] Re-run all tests on the latest pushed commit and record the results.
+- [ ] Run and pass the frontend production build on the latest commit.
+- [ ] Complete a manual regression pass against the designated development/test environment.
+
+### Not yet confirmed or not implemented
+
+**Release and operations**
+- [ ] Deploy API and frontend to approved hosting with HTTPS.
+- [ ] Configure production environment variables, CORS and Supabase Auth redirect URLs.
+- [ ] Configure and verify transactional email delivery for application notifications.
+- [ ] Configure monitoring, structured logs and error alerts.
+- [ ] Enable backups and perform a documented restore test.
+- [ ] Add CI to run backend tests, frontend tests and frontend build on pull requests/pushes.
+- [ ] Complete a security review and production readiness sign-off.
+- [ ] Run a real-client pilot and collect acceptance evidence.
+
+**Functional improvements**
+- [ ] Email notifications for ticket creation/replies/resolution, approval requests and decisions.
+- [ ] Email-to-ticket intake.
+- [ ] Business-hours, holiday and pause-aware SLA calendars; current SLA behaviour is 24/7.
+- [ ] SLA warning thresholds and automated escalation/overdue queue handling.
+- [ ] SLA targets for service requests.
+- [ ] Full change assessment, approval, scheduling-conflict checks and post-implementation review.
+- [ ] Link knowledge articles to tickets and suggest articles during ticket submission.
+- [ ] Per-customer catalogue eligibility and approver configuration.
+- [ ] Dedicated sites management screen and improved customer search/detail views.
+- [ ] Saved queue views, bulk actions, kanban view and additional ticket filters.
+- [ ] Pagination for large lists.
+- [ ] MFA enforcement for administrators.
+- [ ] Stronger lifecycle handling for deactivated Supabase Auth users and inactive customers.
+- [ ] Malware/virus scanning for uploaded attachments.
+- [ ] Dashboard query optimisation for larger datasets and reconciliation of metrics against agreed definitions.
+- [ ] Tenant provisioning/switching and configurable permission matrix, if confirmed as product requirements.
+
+The complete requirement-by-requirement status and acceptance criteria are in [docs/SYSTEM_SPECIFICATION.md](docs/SYSTEM_SPECIFICATION.md).
+
+## 9. Production safety rules
+
+1. Never commit `.env` files, database passwords, Supabase service keys, JWT secrets or private tokens.
+2. The Supabase service key belongs on the API server only. The browser receives only the publishable/anon key.
+3. Never run `supabase db reset` against a hosted environment.
+4. Never run local demo seed scripts against production.
+5. Never bypass API permission checks by trusting frontend role state or JWT role claims.
+6. Every data query and object lookup must be tenant-scoped and permission-checked.
+7. Internal notes and internal attachments must never be exposed to customers.
+8. Use new migrations for schema changes; do not rewrite migrations already applied to shared databases.
+9. Do not force-push shared `main` or overwrite another developer's work.
+10. Test with disposable data before applying schema or workflow changes to production.
+
+## 10. Contribution workflow
+
+1. Pull the latest `main`.
+2. Create a feature branch.
+3. Read `AI_CONTEXT.md` and the relevant section of the system specification.
+4. Inspect the existing router, service, schema/model, frontend page and tests before editing.
+5. Implement the smallest compatible change.
+6. Add or update backend/frontend tests.
+7. Add a new migration if the schema changes.
+8. Run relevant tests and build checks.
+9. Update this README and the specification when behaviour or status changes.
+10. Open a pull request with summary, migration notes, test evidence and known limitations.
+
+Do not mark a feature complete until its end-to-end flow, permissions, tenant isolation, persistence and failure cases have been verified.
