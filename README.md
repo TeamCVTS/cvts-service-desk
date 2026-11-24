@@ -44,6 +44,8 @@ The following capabilities are present in the integrated source code. Their pres
 - Public customer replies separated from internal notes.
 - Resolution summary, customer confirmation and reopening.
 - Ticket activity/history and SLA information.
+- Transactional email notifications for ticket creation, public replies, assignment, group routing and resolution (excluding internal notes), configurable via `EMAIL_PROVIDER` (`disabled`, `log`, `smtp` or `resend`).
+
 
 ### Service catalogue and service requests
 - Catalogue items with configurable form fields and fulfilment tasks.
@@ -53,6 +55,8 @@ The following capabilities are present in the integrated source code. Their pres
 - Approval/rejection with comments and decision history.
 - Fulfilment checklist, task completion and request activity history.
 - Cancellation/rejection reasons and server-side prevention of fulfilment after rejection.
+- Transactional email notifications for request submission, approval prompts and approval/rejection decisions.
+
 
 ### Knowledge management
 - Knowledge article authoring and revision/version handling.
@@ -210,6 +214,12 @@ The API configuration normally requires:
 | `SUPABASE_JWT_SECRET` | JWT verification fallback/configuration where required by the application |
 | `APP_CORS_ORIGINS` | Comma-separated allowed frontend origins |
 | `APP_ENV` | Environment selector such as `local`, `test` or `production` |
+| `APP_WEB_URL` | Frontend base URL used for portal/agent links inside notification emails (default `http://localhost:5173`) |
+| `EMAIL_PROVIDER` | Email transport: `disabled` (default), `log`, `smtp` or `resend` |
+| `EMAIL_FROM` | Sender display name and email address |
+| `EMAIL_API_KEY` | API key when `EMAIL_PROVIDER=resend` |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_USE_TLS` | SMTP server settings when `EMAIL_PROVIDER=smtp` |
+
 
 For hosted Supabase, use the database connection option compatible with the async driver. Follow the repository's current configuration and Supabase connection guidance; do not assume a pooler mode or host value.
 
@@ -340,6 +350,8 @@ New SQL should use `gen_random_uuid()` rather than relying on `uuid_generate_v4(
 - [x] Dashboard summary/filter integration and reporting features.
 - [x] Audit trail and administrative screens.
 - [x] Fixes for the knowledge article route parameter, dashboard summary endpoint and agent dashboard response-shape integration.
+- [x] Transactional email notifications for ticket creation, public replies, assignment, group routing, resolution, service-request submission and approval decisions (verified locally with Mailpit and automated unit/integration tests).
+
 
 ### Database and repository state
 
@@ -363,7 +375,7 @@ New SQL should use `gen_random_uuid()` rather than relying on `uuid_generate_v4(
 - [ ] Run a real-client pilot and collect acceptance evidence.
 
 **Functional improvements**
-- [ ] Email notifications for ticket creation/replies/resolution, approval requests and decisions.
+- [x] Email notifications for ticket creation/replies/resolution, approval requests and decisions.
 - [ ] Email-to-ticket intake.
 - [ ] Business-hours, holiday and pause-aware SLA calendars; current SLA behaviour is 24/7.
 - [ ] SLA warning thresholds and automated escalation/overdue queue handling.
