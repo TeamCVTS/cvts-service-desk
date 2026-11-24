@@ -3,7 +3,7 @@
 from datetime import date, datetime, timezone
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from sqlalchemy import or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -37,6 +37,14 @@ from app.services.people import customer_names, group_names, user_names
 from app.services.sr_workflow import OPEN_STATUSES, REASON_REQUIRED, available_transitions
 
 router = APIRouter(prefix="/service-requests", tags=["service-requests"])
+from app.services.notifications import (
+    build_sr_created_emails,
+    build_sr_decision_emails,
+    build_sr_status_emails,
+    resolve_approver_emails,
+    resolve_group_emails,
+    send_batch,
+)
 
 
 # ------------------------------------------------------------------ helpers
@@ -243,6 +251,7 @@ async def get_request(
 @router.post("", response_model=SrOut, status_code=status.HTTP_201_CREATED)
 async def create_request(
     payload: SrCreate,
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     user: CurrentUser = Depends(require_tenant),
 ) -> SrOut:
@@ -326,6 +335,19 @@ async def create_request(
     )
     await db.commit()
     await db.refresh(r)
+    
+
+    approver_emails = (
+        await resolve_approver_emails(
+            db, user.tenant_id, r.group_id, exclude_user_id=r.requester_user_id
+        )
+        if r.needs_approval
+        else []
+    )
+    emails = build_sr_created_emails(r, approver_emails)
+    if emails:
+        background_tasks.add_task(send_batch, emails)
+    
     return (await _build(db, user, [r]))[0]
 
 
@@ -334,6 +356,7 @@ async def create_request(
 async def transition(
     request_id: UUID,
     payload: SrTransition,
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     user: CurrentUser = Depends(require_tenant),
 ) -> SrOut:
@@ -377,6 +400,20 @@ async def transition(
     )
     await db.commit()
     await db.refresh(r)
+   
+
+
+    approver_emails = (
+        await resolve_approver_emails(
+            db, user.tenant_id, r.group_id, exclude_user_id=r.requester_user_id
+        )
+        if r.status == "pending_approval"
+        else []
+    )
+    emails = build_sr_status_emails(r, approver_emails)
+    if emails:
+        background_tasks.add_task(send_batch, emails)
+    
     return (await _build(db, user, [r]))[0]
 
 
@@ -385,6 +422,7 @@ async def transition(
 async def decide(
     request_id: UUID,
     payload: SrDecision,
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     user: CurrentUser = Depends(require_staff),
 ) -> SrOut:
@@ -416,6 +454,17 @@ async def decide(
     )
     await db.commit()
     await db.refresh(r)
+
+
+    group_emails = (
+        await resolve_group_emails(db, user.tenant_id, r.group_id)
+        if r.approval_decision == "approved"
+        else []
+    )
+    emails = build_sr_decision_emails(r, group_emails)
+    if emails:
+        background_tasks.add_task(send_batch, emails)
+    
     return (await _build(db, user, [r]))[0]
 
 
