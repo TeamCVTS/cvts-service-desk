@@ -48,3 +48,10 @@ for r in (
 @app.get("/health", tags=["meta"])
 async def health() -> dict:
     return {"status": "ok", "env": settings.APP_ENV}
+
+@app.get("/")
+def home():
+    return {
+        "message": "CVTS Service Desk API is running",
+        "status": "online"
+    }

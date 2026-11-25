@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
+import CVTSLoader from "../components/ui/CVTSLoader";
 
 export default function ResetPasswordPage() {
   const navigate = useNavigate();
@@ -94,9 +95,15 @@ export default function ResetPasswordPage() {
           disabled={submitting}
           className="mt-4 h-10 w-full rounded bg-[#087df0] text-sm font-semibold text-white hover:bg-[#086fd3] disabled:opacity-60"
         >
-          {submitting ? "Updating…" : "Update password"}
+          Update password
         </button>
       </form>
+         {/* FULL SCREEN LOADING OVERLAY */}
+      {submitting && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#394754]/90">
+          <CVTSLoader text="Updating password..." />
+        </div>
+      )}
     </main>
   );
 }

@@ -28,7 +28,7 @@ def test_admin_only_reads(world, path):
 
 
 def test_staff_only_reads(world):
-    for path in ("/dashboard", "/customers", "/staff", "/groups", "/sla-policies", "/contacts"):
+    for path in ("/dashboard/summary", "/customers", "/staff", "/groups", "/sla-policies", "/contacts"):
         assert world["agent"].get(path).status_code == 200, path
         assert world["ann"].get(path).status_code == 403, path
 
@@ -320,6 +320,6 @@ def test_customers_and_contacts_admin(world):
 
 
 def test_dashboard(world):
-    d = world["agent"].get("/dashboard").json()
-    assert d["tickets"]["open"] >= 1 and "age_bands" in d["tickets"]
-    assert d["requests"]["open"] >= 1
+    d = world["agent"].get("/dashboard/summary").json()
+    assert d["volume"]["open_total"] >= 1
+    assert len(d["age_bands"]) > 0

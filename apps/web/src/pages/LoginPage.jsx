@@ -1,61 +1,252 @@
-import { useState } from "react";
+
+import { useState, useEffect } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
-import { Loader2 } from "lucide-react";
+import { Loader2, Sun, Moon } from "lucide-react";
 import { homeFor, useAuth } from "../state/useAuth";
+import CVTSLoader from "../components/ui/CVTSLoader";
 
 export default function LoginPage() {
-  const { signIn, isAuthenticated, area, loading } = useAuth();
+  const { signIn, session, me } = useAuth();
   const navigate = useNavigate();
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  if (isAuthenticated && area && !loading) return <Navigate to={homeFor(area)} replace />;
+  // Load saved theme
+  const [isDark, setIsDark] = useState(() => {
+    return localStorage.getItem("cvts-theme") !== "light";
+  });
+
+  // Save theme preference
+  useEffect(() => {
+    localStorage.setItem("cvts-theme", isDark ? "dark" : "light");
+  }, [isDark]);
+
+  // Theme colours
+  const theme = isDark
+    ? {
+        background: "#394754",
+        panel: "#465968",
+        input: "#394754",
+        border: "#687D8C",
+        heading: "#FFFFFF",
+        text: "#D6E0E7",
+        muted: "#AAB9C4",
+        link: "#8CCDF0",
+        toggle: "#465968",
+        toggleBorder: "#687D8C",
+      }
+    : {
+        background: "#EDF2F6",
+        panel: "#FFFFFF",
+        input: "#F1F5F8",
+        border: "#CBD5DF",
+        heading: "#26384A",
+        text: "#475569",
+        muted: "#64748B",
+        link: "#087DB8",
+        toggle: "#FFFFFF",
+        toggleBorder: "#CBD5DF",
+      };
+
+  if (session && me) return <Navigate to={homeFor(me)} replace />;
 
   async function submit(e) {
     e.preventDefault();
-    setBusy(true);
+    setSubmitting(true);
     setError("");
+
     try {
       await signIn(email.trim(), password);
       navigate("/", { replace: true });
     } catch (err) {
-      setError(err.message === "Invalid login credentials" ? "Wrong email or password." : err.message);
+      setError(err.message ?? "Sign in failed");
     } finally {
-      setBusy(false);
+      setSubmitting(false);
     }
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-[#0f3d5c] to-[#082b43] px-4">
-      <form onSubmit={submit} className="w-full max-w-sm rounded-2xl bg-white p-7 shadow-2xl">
-        <div className="mb-6 flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-300 to-sky-500 text-xs font-black tracking-[-0.08em] text-[#082b43]">CV</span>
-          <div>
-            <h1 className="text-lg font-semibold text-[#26384a]">CVTS Service Desk</h1>
-            <p className="text-xs text-slate-500">Sign in to continue</p>
+    <div
+      className="relative flex min-h-screen items-center justify-center overflow-hidden p-4 transition-colors duration-300"
+      style={{
+        backgroundColor: theme.background,
+        backgroundImage: "url('/brand/cvts_icon_transparent.svg')",
+        backgroundSize: "800px",
+        backgroundPosition: "center center",
+        backgroundRepeat: "no-repeat",
+      }}
+    >
+      {/* TOP LEFT BRANDING */}
+      <div className="absolute left-6 top-6 z-10 flex items-center gap-3">
+        <img
+          src="/brand/cvts_icon_transparent.svg"
+          alt="CVTS"
+          style={{ height: 36, width: "auto" }}
+        />
+        <span
+          className="text-base font-bold tracking-wide drop-shadow-md"
+          style={{ color: theme.heading }}
+        >
+          CVTS Service Desk
+        </span>
+      </div>
+
+      {/* THEME SWITCH */}
+      <button
+        type="button"
+        onClick={() => setIsDark((prev) => !prev)}
+        aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+        title={isDark ? "Switch to light mode" : "Switch to dark mode"}
+        className="absolute right-6 top-6 z-20 flex h-10 w-10 items-center justify-center rounded-xl border shadow-sm transition hover:scale-105"
+        style={{
+          backgroundColor: theme.toggle,
+          borderColor: theme.toggleBorder,
+          color: theme.heading,
+        }}
+      >
+        {isDark ? <Sun size={19} /> : <Moon size={19} />}
+      </button>
+
+      {/* MAIN LOGIN CARD */}
+      <div
+        className="relative z-10 flex w-full max-w-6xl overflow-hidden rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.20)] transition-colors duration-300"
+        style={{ backgroundColor: theme.panel }}
+      >
+
+        {/* LEFT BANNER */}
+        <div
+          className="hidden w-1/2 flex-col items-center justify-center p-12 text-center transition-colors duration-300 lg:flex"
+          style={{ backgroundColor: theme.panel }}
+        >
+          <img
+            src="/brand/cvts_banner_headset.svg"
+            alt="CVTS"
+            className="mb-6 w-full max-w-lg object-contain"
+          />
+
+          <h2
+            className="select-none text-3xl font-bold"
+            style={{ color: theme.heading }}
+          >
+            Service Desk
+          </h2>
+        </div>
+
+        {/* RIGHT LOGIN FORM */}
+        <div
+          className="w-full p-8 transition-colors duration-300 sm:p-12 lg:w-1/2"
+          style={{ backgroundColor: theme.panel }}
+        >
+          <div className="mx-auto max-w-sm">
+
+            <h1
+              className="text-2xl font-bold"
+              style={{ color: theme.heading }}
+            >
+              Welcome back
+            </h1>
+
+            <p
+              className="mt-2 text-sm"
+              style={{ color: theme.text }}
+            >
+              Sign in to the CVTS Service Desk
+            </p>
+
+            {error && (
+              <div className="mt-6 rounded-lg border border-rose-400/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-600">
+                {error}
+              </div>
+            )}
+
+            <form onSubmit={submit} className="mt-8 space-y-5">
+
+              {/* EMAIL */}
+              <label
+                className="block text-xs font-semibold"
+                style={{ color: theme.text }}
+              >
+                Email
+
+                <input
+                  type="email"
+                  required
+                  autoFocus
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="Enter your email"
+                  className="mt-1.5 h-11 w-full rounded-lg border px-3 text-sm outline-none transition focus:border-[#1686C7] focus:ring-2 focus:ring-[#1686C7]/30"
+                  style={{
+                    backgroundColor: theme.input,
+                    borderColor: theme.border,
+                    color: theme.heading,
+                  }}
+                />
+              </label>
+
+              {/* PASSWORD */}
+              <label
+                className="block text-xs font-semibold"
+                style={{ color: theme.text }}
+              >
+                Password
+
+                <input
+                  type="password"
+                  required
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter your password"
+                  className="mt-1.5 h-11 w-full rounded-lg border px-3 text-sm outline-none transition focus:border-[#1686C7] focus:ring-2 focus:ring-[#1686C7]/30"
+                  style={{
+                    backgroundColor: theme.input,
+                    borderColor: theme.border,
+                    color: theme.heading,
+                  }}
+                />
+              </label>
+
+              {/* FORGOT PASSWORD */}
+              <div className="flex items-center justify-between">
+                <Link
+                  to="/forgot-password"
+                  className="text-xs font-semibold transition hover:underline"
+                  style={{ color: theme.link }}
+                >
+                  Forgot your password?
+                </Link>
+              </div>
+
+              {/* SIGN IN BUTTON */}
+              <button
+                type="submit"
+                disabled={submitting}
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#1686C7] text-sm font-semibold text-white shadow-md transition hover:bg-[#1173AC] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 size={16} className="animate-spin" />
+                    Signing in...
+                  </>
+                ) : (
+                  "Sign in"
+                )}
+              </button>
+
+            </form>
           </div>
         </div>
-        <label className="mb-3 block">
-          <span className="mb-1 block text-xs font-semibold text-slate-600">Email</span>
-          <input type="email" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)}
-            className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-[#1686c7] focus:outline-none focus:ring-2 focus:ring-sky-100" />
-        </label>
-        <label className="mb-4 block">
-          <span className="mb-1 block text-xs font-semibold text-slate-600">Password</span>
-          <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)}
-            className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-[#1686c7] focus:outline-none focus:ring-2 focus:ring-sky-100" />
-        </label>
-        {error && <p className="mb-3 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p>}
-        <button disabled={busy} className="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#1686c7] text-sm font-semibold text-white hover:bg-[#1277b1] disabled:opacity-60">
-          {busy && <Loader2 size={15} className="animate-spin" />} Sign in
-        </button>
-        <div className="mt-4 flex items-center justify-between gap-2 text-[11px]">
-          <Link to="/forgot-password" className="font-semibold text-[#1686c7] hover:underline">Forgot password?</Link>
-          <span className="text-right text-slate-400">Your administrator or service desk creates your account.</span>
+      </div>
+      {submitting && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#394754]/90">
+          <CVTSLoader text="Signing in..." />
         </div>
-      </form>
+      )}
     </div>
   );
 }
