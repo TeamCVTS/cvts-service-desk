@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status, BackgroundTasks 
 from sqlalchemy import or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -35,6 +35,16 @@ from app.services.workflow import (
     allowed_next,
     validate_transition,
     CUSTOMER_TRANSITIONS,
+)
+from app.services.notifications import (
+    build_ticket_assigned_emails,
+    build_ticket_created_emails,
+    build_ticket_public_reply_emails,
+    build_ticket_resolved_emails,
+    build_ticket_routed_emails,
+    resolve_group_emails,
+    resolve_user_email,
+    send_batch,
 )
 
 router = APIRouter(prefix="/tickets", tags=["tickets"])
@@ -192,6 +202,7 @@ async def list_tickets(
 @router.post("", response_model=TicketOut, status_code=status.HTTP_201_CREATED)
 async def create_ticket(
     payload: TicketCreate,
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     user: CurrentUser = Depends(require_tenant),
 ) -> TicketOut:
@@ -303,6 +314,13 @@ async def create_ticket(
     )
     await db.commit()
     await db.refresh(ticket)
+    
+
+    group_emails = await resolve_group_emails(db, user.tenant_id, ticket.group_id)
+    emails = build_ticket_created_emails(ticket, group_emails)
+    if emails:
+        background_tasks.add_task(send_batch, emails)
+    
     return (await _to_outs(db, user, [ticket]))[0]
 
 
@@ -322,6 +340,7 @@ async def get_ticket(
 async def change_status(
     ticket_id: UUID,
     payload: TicketStatusPatch,
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     user: CurrentUser = Depends(require_tenant),
 ) -> TicketOut:
@@ -394,6 +413,13 @@ async def change_status(
     )
     await db.commit()
     await db.refresh(t)
+    
+    
+    if payload.status == "resolved":
+        emails = build_ticket_resolved_emails(t)
+        if emails:
+            background_tasks.add_task(send_batch, emails)
+    
     return (await _to_outs(db, user, [t]))[0]
 
 
@@ -402,6 +428,7 @@ async def change_status(
 async def assign(
     ticket_id: UUID,
     payload: TicketAssignPatch,
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     user: CurrentUser = Depends(require_staff),
 ) -> TicketOut:
@@ -450,6 +477,14 @@ async def assign(
     )
     await db.commit()
     await db.refresh(t)
+    
+    
+    if payload.assignee_user_id is not None and payload.assignee_user_id != user.user_id:
+        assignee_email = await resolve_user_email(db, user.tenant_id, payload.assignee_user_id)
+        emails = build_ticket_assigned_emails(t, assignee_email)
+        if emails:
+            background_tasks.add_task(send_batch, emails)
+
     return (await _to_outs(db, user, [t]))[0]
 
 
@@ -458,6 +493,7 @@ async def assign(
 async def patch_ticket(
     ticket_id: UUID,
     payload: TicketPatch,
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     user: CurrentUser = Depends(require_staff),
 ) -> TicketOut:
@@ -466,6 +502,7 @@ async def patch_ticket(
     changes: list[str] = []
     before: dict = {}
     after: dict = {}
+    routed_group: ResolverGroup | None = None
 
     if "impact" in sent and payload.impact != t.impact:
         before["impact"], after["impact"] = t.impact, payload.impact
@@ -499,6 +536,7 @@ async def patch_ticket(
         before["group_id"] = str(t.group_id) if t.group_id else None
         after["group_id"] = str(g.group_id)
         t.group_id = g.group_id
+        routed_group = g
         msg = f"Routed to {g.name}"
         if payload.group_reason:
             msg += f". Reason: {payload.group_reason.strip()}"
@@ -541,6 +579,14 @@ async def patch_ticket(
     )
     await db.commit()
     await db.refresh(t)
+
+    if routed_group is not None:
+        group_emails = await resolve_group_emails(db, user.tenant_id, routed_group.group_id)
+        emails = build_ticket_routed_emails(
+            t, routed_group.name, payload.group_reason, group_emails
+        )
+        if emails:
+            background_tasks.add_task(send_batch, emails)
     return (await _to_outs(db, user, [t]))[0]
 
 
@@ -571,6 +617,7 @@ async def list_activities(
 async def add_activity(
     ticket_id: UUID,
     payload: ActivityCreate,
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     user: CurrentUser = Depends(require_tenant),
 ) -> TicketActivity:
@@ -609,4 +656,10 @@ async def add_activity(
 
     await db.commit()
     await db.refresh(activity)
+    
+    if payload.kind == "public" and user.is_staff:
+        emails = build_ticket_public_reply_emails(t, activity.body or "", user.display_name)
+        if emails:
+            background_tasks.add_task(send_batch, emails)
+
     return activity
