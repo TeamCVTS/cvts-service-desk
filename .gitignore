@@ -17,3 +17,8 @@ supabase/.temp/
 Thumbs.db
 .vscode/
 .idea/
+node_modules
+.env
+.env.*
+dist
+build

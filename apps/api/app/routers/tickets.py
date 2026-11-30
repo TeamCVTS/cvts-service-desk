@@ -15,6 +15,11 @@ from app.models.tenant import TenantMembership
 from app.models.ticket import Ticket, TicketActivity
 from app.models import Service
 from app.permissions import STAFF_ROLES, require_staff
+
+from app.config import get_settings
+from app.audit import AuditWriter
+from fastapi import HTTPException, status
+
 from app.schemas.ticket import (
     ActivityCreate,
     ActivityOut,
@@ -46,6 +51,10 @@ from app.services.notifications import (
     resolve_user_email,
     send_batch,
 )
+
+from app.schemas.assistant import TicketSuggestion
+from app.services.assistant import suggest as assistant_suggest
+from app.services.retrieval import gather_ticket_context
 
 router = APIRouter(prefix="/tickets", tags=["tickets"])
 
@@ -663,3 +672,48 @@ async def add_activity(
             background_tasks.add_task(send_batch, emails)
 
     return activity
+
+# ------------------------------------------------------------------ AI assist
+@router.post("/{ticket_id}/suggest", response_model=TicketSuggestion)
+async def suggest_ticket(
+    ticket_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    user: CurrentUser = Depends(require_staff),
+) -> TicketSuggestion:
+    """Return an AI-generated troubleshooting suggestion for this ticket.
+
+    Staff-only. Read-only: no field of the ticket is changed. The suggestion
+    is audited (who requested it, for which ticket, which provider served it)
+    so we can measure usefulness later.
+    """
+    t = await _get_ticket_for_user(db, ticket_id, user)
+    if t is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Ticket not found")
+
+    settings = get_settings()
+    provider = (settings.ASSISTANT_PROVIDER or "disabled").strip().lower()
+    if provider == "disabled":
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "AI assist is not configured. Set ASSISTANT_PROVIDER in .env.",
+        )
+
+    context = await gather_ticket_context(db, t, user)
+    result = await assistant_suggest(context)
+    if result is None:
+        raise HTTPException(
+            status.HTTP_502_BAD_GATEWAY,
+            "AI provider did not return a usable suggestion. Try again later.",
+        )
+
+    await AuditWriter(db).record(
+        tenant_id=user.tenant_id,
+        actor_id=user.user_id,
+        entity_type="ticket",
+        entity_id=t.ticket_id,
+        action="assist_request",
+        after={"provider": result.get("provider"), "model": result.get("model")},
+    )
+    await db.commit()
+
+    return TicketSuggestion(**result)

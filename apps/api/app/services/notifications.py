@@ -106,7 +106,7 @@ async def send_email(msg: OutboundEmail) -> None:
                 return
             async with httpx.AsyncClient(timeout=15) as client:
                 resp = await client.post(
-                    "https://resend.com",
+                    "https://api.resend.com/emails",
                     headers={
                         "Authorization": f"Bearer {s.EMAIL_API_KEY}",
                         "Content-Type": "application/json",
@@ -148,7 +148,7 @@ async def send_batch(messages: list[OutboundEmail]) -> None:
         )
 
 #------------- ------------------------------------------------ Tenant-scoped recipinet helpers
-async def resolve_user_email(db: AyncSession, tenant_id: UUID, user_id: UUID | None) -> str | None:
+async def resolve_user_email(db: AsyncSession, tenant_id: UUID, user_id: UUID | None) -> str | None:
     if user_id is None:
         return None
     row = await db.execute(
@@ -161,7 +161,7 @@ async def resolve_user_email(db: AyncSession, tenant_id: UUID, user_id: UUID | N
     return row.scalar_one_or_none()
 
 
-async def resolve_group_emails(db: AsynceSession, tenant_id: UUID, group_id: UUID | None) -> list[str]:
+async def resolve_group_emails(db: AsyncSession, tenant_id: UUID, group_id: UUID | None) -> list[str]:
     """Return active staff emails for a resolver group's lead and members within tenant_id."""
     if group_id is None:
         return []
@@ -196,7 +196,7 @@ async def resolve_group_emails(db: AsynceSession, tenant_id: UUID, group_id: UUI
             UserProfile.is_active.is_(True),
         )
     )
-    return sorted({e.strip().lowe() for e in emails.scalars().all() if e})
+    return sorted({e.strip().lower() for e in emails.scalars().all() if e})
 
 async def resolve_approver_emails(
         db: AsyncSession,
@@ -541,5 +541,4 @@ def build_sr_status_emails(
             )
         )
 
-    return messages
-            
+    return messages        

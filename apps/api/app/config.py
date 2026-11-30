@@ -21,6 +21,12 @@ class Settings(BaseSettings):
     EMAIL_FROM: str = "CVTS Service Desk <noreply@example.com>"
     EMAIL_API_KEY: str | None = None
 
+
+    # --- AI Assist ---
+    ASSISTANT_PROVIDER: str = "disabled"
+    ASSISTANT_MODEL: str = "gpt-4o-mini"
+    OPENAI_API_KEY: str = ""
+
     # SMTP settings (used when EMAIL_PROVIDER == "smtp")
     SMTP_HOST: str = "localhost"
     SMTP_PORT: int = 587

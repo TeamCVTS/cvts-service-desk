@@ -54,3 +54,39 @@ export const TICKET_ACTION = {
   triage: "Start triage", in_progress: "Start / resume work", waiting_on_requester: "Wait on requester",
   waiting_on_third_party: "Wait on third party", resolved: "Resolve", closed: "Close", cancelled: "Cancel ticket",
 };
+
+// ---- Ticket board: columns + transition rules -----------------------------
+export const TICKET_COLUMNS = [
+  { key: "triage",      label: "Triage",      statuses: ["new", "triage"] },
+  { key: "in_progress", label: "In Progress", statuses: ["in_progress"] },
+  { key: "waiting",     label: "Waiting",     statuses: ["waiting_on_requester", "waiting_on_third_party"] },
+  { key: "resolved",    label: "Resolved",    statuses: ["resolved"] },
+  { key: "closed",      label: "Closed",      statuses: ["closed", "cancelled"] },
+];
+
+export function resolveDropStatus(columnKey, fromStatus) {
+  switch (columnKey) {
+    case "triage":      return "triage";
+    case "in_progress": return "in_progress";
+    case "waiting":     return null;
+    case "resolved":    return "resolved";
+    case "closed":      return fromStatus === "cancelled" ? "cancelled" : "closed";
+    default:            return null;
+  }
+}
+
+const TICKET_TRANSITIONS = {
+  new:                    ["triage", "in_progress", "waiting_on_requester", "waiting_on_third_party", "cancelled"],
+  triage:                 ["in_progress", "waiting_on_requester", "waiting_on_third_party", "cancelled"],
+  in_progress:            ["waiting_on_requester", "waiting_on_third_party", "resolved", "cancelled"],
+  waiting_on_requester:   ["in_progress", "resolved", "cancelled"],
+  waiting_on_third_party: ["in_progress", "resolved", "cancelled"],
+  resolved:               ["closed", "in_progress"],
+  closed:                 ["in_progress"],
+  cancelled:              [],
+};
+
+export function isTransitionAllowed(from, to) {
+  if (from === to) return true;
+  return (TICKET_TRANSITIONS[from] ?? []).includes(to);
+}
