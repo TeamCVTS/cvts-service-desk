@@ -9,8 +9,8 @@ WORKDIR /app
 
 COPY pyproject.toml ./
 COPY app ./app
-RUN pip install . "opentelemetry-api>=1.44,<1.46"   COPY scripts ./scripts
-
+COPY scripts ./scripts
+RUN pip install . "opentelemetry-api>=1.44,<1.46"
 
 RUN useradd --create-home appuser
 USER appuser
