@@ -7,7 +7,7 @@ from app.routers import (
     attachments, audit_log, auth, catalogue, changes, customers, dashboard,
     groups, knowledge, priority_matrix, services,
 )
-from app.routers import service_requests, sla, tickets, users
+from app.routers import intake, service_requests, sla, tickets, users
 
 settings = get_settings()
 
@@ -41,6 +41,7 @@ for r in (
     priority_matrix.router,
     attachments.router,
     services.router,
+    intake.router,
 ):
     app.include_router(r)
 

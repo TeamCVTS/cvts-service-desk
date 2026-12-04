@@ -33,6 +33,18 @@ class Settings(BaseSettings):
     SMTP_USERNAME: str | None = None
     SMTP_PASSWORD: str | None = None
     SMTP_USE_TLS: bool = True
+
+        # Email-to-ticket intake (reads the support mailbox over IMAP)
+    INTAKE_SECRET: str = ""            # empty = feature switched off
+    INTAKE_TENANT_ID: str = ""         # tenant that receives the tickets
+    INTAKE_SEND_ACK: bool = True       # send "ticket logged" email to the sender
+    INTAKE_LOOKBACK_DAYS: int = 3      # how far back each poll looks
+    INTAKE_MAX_PER_POLL: int = 10      # messages handled per poll
+    IMAP_HOST: str = ""
+    IMAP_PORT: int = 993
+    IMAP_USERNAME: str = ""
+    IMAP_PASSWORD: str = ""
+    IMAP_FOLDER: str = "INBOX"
     
     @property
     def cors_origins(self) -> list[str]:
