@@ -22,7 +22,7 @@ export default function TicketsPage() {
   useEffect(() => { const t = setTimeout(() => setDebounced(f), 250); return () => clearTimeout(t); }, [f]);
 
   const params = {
-    q: debounced.q, status: debounced.status, priority: debounced.priority,
+    q: debounced.q, status: view === "board" && debounced.status === "open" ? "" : debounced.status, priority: debounced.priority,
     group_id: debounced.group_id, customer_id: debounced.customer_id,
     mine: debounced.assignment === "mine", unassigned: debounced.assignment === "unassigned",
   };
