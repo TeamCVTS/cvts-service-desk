@@ -1,26 +1,11 @@
 ﻿import { useDraggable } from "@dnd-kit/core";
-import { CSS } from "@dnd-kit/utilities";
 import { PriorityTag } from "../ui";
 import { ticketRef, timeAgo } from "../../lib/format";
 
-export default function TicketCard({ ticket, onClick }) {
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
-    id: ticket.ticket_id,
-    data: { ticket },
-  });
-
+/** The card's look only - also used for the floating copy while dragging. */
+export function TicketCardBody({ ticket, className = "" }) {
   return (
-    <div
-      ref={setNodeRef}
-      style={{
-        transform: CSS.Translate.toString(transform),
-        opacity: isDragging ? 0.4 : 1,
-      }}
-      {...listeners}
-      {...attributes}
-      onClick={onClick}
-      className="cursor-grab rounded-lg border border-slate-200 bg-white p-3 shadow-sm transition hover:shadow active:cursor-grabbing"
-    >
+    <div className={`rounded-lg border border-slate-200 bg-white p-3 shadow-sm ${className}`}>
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-semibold text-[#1686c7]">{ticketRef(ticket)}</span>
         <PriorityTag priority={ticket.priority} />
@@ -34,6 +19,29 @@ export default function TicketCard({ ticket, onClick }) {
         <span>{ticket.assignee_name ?? "Unassigned"}</span>
         <span>{timeAgo(ticket.created_at)}</span>
       </div>
+    </div>
+  );
+}
+
+export default function TicketCard({ ticket, saving = false, onClick }) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+    id: ticket.ticket_id,
+    data: { ticket },
+    disabled: saving, // no second drag until the first move is saved
+  });
+
+  // The card stays in place (dimmed) while a floating copy follows the pointer.
+  return (
+    <div
+      ref={setNodeRef}
+      {...listeners}
+      {...attributes}
+      onClick={onClick}
+      className={`touch-manipulation ${
+        saving ? "cursor-wait opacity-60" : isDragging ? "cursor-grabbing opacity-30" : "cursor-grab"
+      }`}
+    >
+      <TicketCardBody ticket={ticket} className="transition hover:shadow" />
     </div>
   );
 }

@@ -1,14 +1,23 @@
 import { useDroppable } from "@dnd-kit/core";
 import TicketCard from "./TicketCard";
 
-export default function StatusColumn({ column, tickets, onCardClick }) {
+/**
+ * `dragging` - a card is being dragged right now.
+ * `accepts`  - the dragged card may be dropped here (or this is its own column).
+ */
+export default function StatusColumn({ column, tickets, savingIds, dragging, accepts, onCardClick }) {
   const { setNodeRef, isOver } = useDroppable({ id: column.key });
+  const blocked = dragging && !accepts;
 
   return (
     <div
       ref={setNodeRef}
       className={`flex min-h-[200px] flex-col rounded-xl border p-2 transition ${
-        isOver ? "border-[#1686c7] bg-sky-50" : "border-slate-200 bg-slate-50"
+        blocked
+          ? "border-slate-200 bg-slate-50 opacity-50"
+          : isOver && accepts
+            ? "border-[#1686c7] bg-sky-50"
+            : "border-slate-200 bg-slate-50"
       }`}
     >
       <div className="mb-2 flex items-center justify-between px-1">
@@ -19,7 +28,12 @@ export default function StatusColumn({ column, tickets, onCardClick }) {
       </div>
       <div className="flex flex-1 flex-col gap-2 overflow-y-auto">
         {tickets.map((t) => (
-          <TicketCard key={t.ticket_id} ticket={t} onClick={() => onCardClick(t)} />
+          <TicketCard
+            key={t.ticket_id}
+            ticket={t}
+            saving={savingIds.has(t.ticket_id)}
+            onClick={() => onCardClick(t)}
+          />
         ))}
         {tickets.length === 0 && (
           <p className="px-2 py-6 text-center text-xs text-slate-400">Drop tickets here</p>
