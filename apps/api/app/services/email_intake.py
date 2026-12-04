@@ -22,6 +22,7 @@ from email.utils import parseaddr
 from uuid import UUID
 
 from sqlalchemy import func, select, text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit import AuditWriter
@@ -311,19 +312,30 @@ async def poll_mailbox(*, dry_run: bool = False) -> dict:
     if _poll_lock.locked():
         return {"status": "busy"}
     async with _poll_lock:
-        candidates = await asyncio.to_thread(_list_candidates, s)
+        try:
+            candidates = await asyncio.to_thread(_list_candidates, s)
+        except IntakeError:
+            raise
+        except (OSError, imaplib.IMAP4.error) as exc:
+            raise IntakeError(f"Could not reach the mailbox ({type(exc).__name__}): {exc}") from exc
 
-        async with SessionLocal() as db:
-            seen: set[str] = set()
-            if candidates:
-                rows = await db.execute(
-                    text(
-                        "select message_id from public.email_intake_log "
-                        "where tenant_id = :t and message_id = any(:ids)"
-                    ),
-                    {"t": str(tenant_id), "ids": [c.message_id for c in candidates]},
-                )
-                seen = {r[0] for r in rows.all()}
+        seen: set[str] = set()
+        if candidates:
+            try:
+                async with SessionLocal() as db:
+                    rows = await db.execute(
+                        text(
+                            "select message_id from public.email_intake_log "
+                            "where tenant_id = :t and message_id = any(:ids)"
+                        ),
+                        {"t": str(tenant_id), "ids": [c.message_id for c in candidates]},
+                    )
+                    seen = {r[0] for r in rows.all()}
+            except DBAPIError as exc:
+                raise IntakeError(
+                    "Could not read public.email_intake_log - has 0010_email_intake_log.sql "
+                    "been run in the Supabase SQL Editor?"
+                ) from exc
 
         pending = [c for c in candidates if c.message_id not in seen]
         pending.sort(key=lambda c: int(c.uid))  # oldest first
@@ -345,7 +357,12 @@ async def poll_mailbox(*, dry_run: bool = False) -> dict:
             return result
 
         small = [c for c in batch if c.size <= MAX_MESSAGE_BYTES]
-        raw = await asyncio.to_thread(_fetch_raw, s, [c.uid for c in small]) if small else {}
+        try:
+            raw = await asyncio.to_thread(_fetch_raw, s, [c.uid for c in small]) if small else {}
+        except IntakeError:
+            raise
+        except (OSError, imaplib.IMAP4.error) as exc:
+            raise IntakeError(f"Could not download mail ({type(exc).__name__}): {exc}") from exc
         own = _own_addresses(s)
 
         for c in batch:
