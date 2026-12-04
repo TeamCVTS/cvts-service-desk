@@ -1,0 +1,33 @@
+# Render Blueprint for the CVTS Service Desk API (free web service).
+# Variables marked `sync: false` are prompted for in the Render dashboard
+# when the Blueprint is created - never put secrets in this file.
+services:
+  - type: web
+    name: cvts-service-desk-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: ./apps/api
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: APP_CORS_ORIGINS      # exact web URL, e.g. https://your-app.vercel.app
+        sync: false
+      - key: APP_WEB_URL           # same web URL (used in email links)
+        sync: false
+      - key: DATABASE_URL          # Supabase SESSION pooler string, postgresql+asyncpg://...
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false
+      - key: SUPABASE_JWT_SECRET
+        sync: false
+      - key: EMAIL_PROVIDER
+        value: resend
+      - key: EMAIL_FROM
+        sync: false
+      - key: EMAIL_API_KEY
+        sync: false
