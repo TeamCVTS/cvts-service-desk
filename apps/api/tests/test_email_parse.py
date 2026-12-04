@@ -1,7 +1,7 @@
 """Unit tests for inbound-email parsing. No database or network needed."""
 from email.message import EmailMessage
 
-from app.services.email_parse import clean_title, parse_email, strip_quoted_reply
+from app.services.email_parse import clean_title, parse_email, sender_is_ignored, strip_quoted_reply
 
 
 def _raw(subject="Printer broken", body="The printer on floor 2 is jammed.", sender="Jane Doe <jane@client.co.za>", **headers):
@@ -111,3 +111,17 @@ def test_long_body_is_truncated():
 def test_non_ascii_sender_and_subject():
     p = parse_email(_raw(subject="Hulp nodig \u00e9\u00e8", sender="=?utf-8?q?Fran=C3=A7ois?= <f@x.fr>").as_bytes())
     assert p.from_name == "Fran\u00e7ois" and "Hulp nodig" in p.title
+
+
+def test_sender_ignore_list():
+    rules = "stripe.com, render.com ,Bongi@cvts.co.za,@github.com"
+    assert sender_is_ignored("invoice+x@stripe.com", rules)          # domain
+    assert sender_is_ignored("a@mail.stripe.com", rules)             # subdomain
+    assert sender_is_ignored("no-reply@render.com", rules)
+    assert sender_is_ignored("bongi@cvts.co.za", rules)              # exact address, case-insensitive
+    assert sender_is_ignored("x@github.com", rules)                  # "@domain" form
+    assert not sender_is_ignored("other@cvts.co.za", rules)          # same domain, different address
+    assert not sender_is_ignored("a@notstripe.com", rules)           # must not match by suffix alone
+    assert not sender_is_ignored("a@stripe.com.evil.io", rules)
+    assert not sender_is_ignored("", rules)
+    assert not sender_is_ignored("a@stripe.com", "")                 # empty list ignores nothing

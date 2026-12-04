@@ -40,6 +40,7 @@ class Settings(BaseSettings):
     INTAKE_SEND_ACK: bool = True       # send "ticket logged" email to the sender
     INTAKE_LOOKBACK_DAYS: int = 3      # how far back each poll looks
     INTAKE_MAX_PER_POLL: int = 10      # messages handled per poll
+    INTAKE_IGNORE_SENDERS: str = ""    # comma-separated domains or addresses to never turn into tickets
     IMAP_HOST: str = ""
     IMAP_PORT: int = 993
     IMAP_USERNAME: str = ""

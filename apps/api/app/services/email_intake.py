@@ -30,7 +30,7 @@ from app.config import get_settings
 from app.db import SessionLocal
 from app.models.customer import CustomerContact
 from app.models.ticket import Ticket, TicketActivity
-from app.services.email_parse import ParsedEmail, parse_email
+from app.services.email_parse import ParsedEmail, parse_email, sender_is_ignored
 from app.services.notifications import build_ticket_created_emails, send_batch
 from app.services.sla_engine import create_ticket_sla, refresh_sla_results
 
@@ -181,6 +181,18 @@ def _attachment_note(n: int) -> str:
     if not n:
         return ""
     return f"\n\n[This email had {n} attachment(s). Attachments from email are not imported - ask the sender to use the portal if needed.]"
+
+
+async def _log_skipped(db: AsyncSession, tenant_id: UUID, c: "Candidate") -> None:
+    """Remember a message we deliberately did not turn into a ticket (never downloaded)."""
+    await db.execute(
+        text(
+            "insert into public.email_intake_log "
+            "(tenant_id, message_id, from_address, subject, outcome) "
+            "values (:t, :m, :f, :s, 'skipped') on conflict do nothing"
+        ),
+        {"t": str(tenant_id), "m": c.message_id, "f": c.sender[:320], "s": c.subject},
+    )
 
 
 async def _log_outcome(db: AsyncSession, log_id, outcome: str, ticket_id: UUID | None = None) -> None:
@@ -346,7 +358,11 @@ async def poll_mailbox(*, dry_run: bool = False) -> dict:
                 "status": "dry_run",
                 "mailbox_messages_in_window": len(candidates),
                 "would_process": [
-                    {"from": c.sender, "subject": c.subject, "bytes": c.size} for c in batch
+                    {
+                        "from": c.sender, "subject": c.subject, "bytes": c.size,
+                        "ignored_by_sender_list": sender_is_ignored(c.sender, s.INTAKE_IGNORE_SENDERS),
+                    }
+                    for c in batch
                 ],
                 "remaining_after_this_poll": max(0, len(pending) - len(batch)),
             }
@@ -356,7 +372,10 @@ async def poll_mailbox(*, dry_run: bool = False) -> dict:
         if not batch:
             return result
 
-        small = [c for c in batch if c.size <= MAX_MESSAGE_BYTES]
+        small = [
+            c for c in batch
+            if c.size <= MAX_MESSAGE_BYTES and not sender_is_ignored(c.sender, s.INTAKE_IGNORE_SENDERS)
+        ]
         try:
             raw = await asyncio.to_thread(_fetch_raw, s, [c.uid for c in small]) if small else {}
         except IntakeError:
@@ -368,19 +387,16 @@ async def poll_mailbox(*, dry_run: bool = False) -> dict:
         for c in batch:
             try:
                 async with SessionLocal() as db:
+                    if sender_is_ignored(c.sender, s.INTAKE_IGNORE_SENDERS):
+                        await _log_skipped(db, tenant_id, c)
+                        await db.commit()
+                        result["skipped"] += 1
+                        continue
                     if c.size > MAX_MESSAGE_BYTES or c.uid not in raw:
-                        too_big = c.size > MAX_MESSAGE_BYTES
-                        if not too_big:
+                        if c.size <= MAX_MESSAGE_BYTES:
                             result["failed"] += 1  # could not download; retried next poll
                             continue
-                        await db.execute(
-                            text(
-                                "insert into public.email_intake_log "
-                                "(tenant_id, message_id, from_address, subject, outcome) "
-                                "values (:t, :m, :f, :s, 'skipped') on conflict do nothing"
-                            ),
-                            {"t": str(tenant_id), "m": c.message_id, "f": c.sender[:320], "s": c.subject},
-                        )
+                        await _log_skipped(db, tenant_id, c)
                         await db.commit()
                         result["skipped"] += 1
                         logger.warning("Intake: skipped oversize message (%s bytes) from %s", c.size, c.sender)

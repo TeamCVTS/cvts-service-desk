@@ -178,6 +178,30 @@ def synthetic_message_id(from_email: str, subject: str, date: str, body: str) ->
     return f"synthetic-{digest}"
 
 
+def sender_is_ignored(from_email: str, ignore_setting: str) -> bool:
+    """True if the sender matches INTAKE_IGNORE_SENDERS (comma-separated).
+
+    An entry with "@" is an exact address (bongi@cvts.co.za); an entry without it is a
+    domain, which also covers its subdomains (stripe.com matches mail.stripe.com).
+    """
+    addr = (from_email or "").strip().lower()
+    if not addr:
+        return False
+    domain = addr.rsplit("@", 1)[-1]
+    for raw in (ignore_setting or "").split(","):
+        rule = raw.strip().lower()
+        if not rule:
+            continue
+        if "@" in rule and not rule.startswith("@"):
+            if addr == rule:
+                return True
+            continue
+        rule = rule.lstrip("@.")
+        if rule and (domain == rule or domain.endswith("." + rule)):
+            return True
+    return False
+
+
 # ---------------------------------------------------------------- main entry
 def parse_email(raw: bytes) -> ParsedEmail:
     msg: EmailMessage = BytesParser(policy=policy.default).parsebytes(raw)  # type: ignore[assignment]
