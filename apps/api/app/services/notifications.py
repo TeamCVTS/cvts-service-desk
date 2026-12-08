@@ -34,11 +34,20 @@ def _web_base() -> str:
     return get_settings().APP_WEB_URL.rstrip("/")
 
 
+def _email_only(ticket: Ticket) -> bool:
+    """Tickets raised by email: the requester may have no portal login, so they answer by email."""
+    return getattr(ticket, "channel", None) == "email"
+
+
+EMAIL_ONLY_FOOTER = "CVTS Support - reply to this email to reach our team."
+
+
 def _wrap_html (
         title: str,
         lines: list[str],
         cta_label: str | None = None,
         cta_url: str | None = None,
+        footer: str = "CVTS Service Desk automated notification.",
 ) -> str:
     safe_title = html.escape(title)
     body_html = "".join(
@@ -62,7 +71,7 @@ def _wrap_html (
         f"<h2 style='margin:0 0 16px 0;font-size:18px;color:#111827;'>{safe_title}</h2>"
         f"{body_html}{cta_html}"
         "<hr style='border:none;border-top:1px solid #e5e7eb;margin:24px 0 12px 0;'/>"
-        "<p style='margin:0;font-size:12px;color:#6b7280;'>CVTS Service Desk automated notification.</p>"
+        f"<p style='margin:0;font-size:12px;color:#6b7280;'>{html.escape(footer)}</p>"
         "</div></body></html>"
     )
 
@@ -270,16 +279,32 @@ def build_ticket_created_emails(
             f"Your support request has been logged under reference #{ticket.reference}: {ticket.title}.",
             f"Current priority: {ticket.priority.capitalize()}. Our team will review it shortly.",
         ]
-        messages.append(
-            OutboundEmail(
-                to=ticket.requester_email,
-                subject=f"[Ticket #{ticket.reference}] Logged: {ticket.title}",
-                text_body="\n\n".join(lines + [f"View ticket: {portal_url}"]),
-                html_body=_wrap_html(
-                    f"Ticket #{ticket.reference} Logged", lines, "View Ticket", portal_url
-                ),
+        if _email_only(ticket):
+            lines.append(
+                "To add more information, just reply to this email. "
+                "Please keep the ticket number in the subject line."
             )
-        )
+            messages.append(
+                OutboundEmail(
+                    to=ticket.requester_email,
+                    subject=f"[Ticket #{ticket.reference}] Logged: {ticket.title}",
+                    text_body="\n\n".join(lines),
+                    html_body=_wrap_html(
+                        f"Ticket #{ticket.reference} Logged", lines, footer=EMAIL_ONLY_FOOTER
+                    ),
+                )
+            )
+        else:
+            messages.append(
+                OutboundEmail(
+                    to=ticket.requester_email,
+                    subject=f"[Ticket #{ticket.reference}] Logged: {ticket.title}",
+                    text_body="\n\n".join(lines + [f"View ticket: {portal_url}"]),
+                    html_body=_wrap_html(
+                        f"Ticket #{ticket.reference} Logged", lines, "View Ticket", portal_url
+                    ),
+                )
+            )
     for recipient in group_emails:
         lines = [
             f"A new {ticket.type} (#{ticket.reference}) has been routed to your queue.",
@@ -312,6 +337,18 @@ def build_ticket_public_reply_emails(
         f"{author_name} replied to your ticket #{ticket.reference} ({ticket.title}):",
         reply_body,
     ]
+    if _email_only(ticket):
+        lines.append("To respond, just reply to this email.")
+        return [
+            OutboundEmail(
+                to=ticket.requester_email,
+                subject=f"[Ticket #{ticket.reference}] New reply: {ticket.title}",
+                text_body="\n\n".join(lines),
+                html_body=_wrap_html(
+                    f"Update on Ticket #{ticket.reference}", lines, footer=EMAIL_ONLY_FOOTER
+                ),
+            )
+        ]
     return [
         OutboundEmail(
             to=ticket.requester_email,
@@ -382,6 +419,18 @@ def build_ticket_resolved_emails(ticket: Ticket) -> list[OutboundEmail]:
         f"Resolution summary: {ticket.resolution_summary or 'Resolved by support team.'}",
         "Please confirm the resolution or reopen the ticket in the portal if the issue persists.",
     ]
+    if _email_only(ticket):
+        lines[-1] = "If the issue is not fixed, just reply to this email and we will reopen the ticket."
+        return [
+            OutboundEmail(
+                to=ticket.requester_email,
+                subject=f"[Ticket #{ticket.reference}] Resolved: {ticket.title}",
+                text_body="\n\n".join(lines),
+                html_body=_wrap_html(
+                    f"Ticket #{ticket.reference} Resolved", lines, footer=EMAIL_ONLY_FOOTER
+                ),
+            )
+        ]
     return [
         OutboundEmail(
             to=ticket.requester_email,
@@ -541,4 +590,4 @@ def build_sr_status_emails(
             )
         )
 
-    return messages        
+    return messages
