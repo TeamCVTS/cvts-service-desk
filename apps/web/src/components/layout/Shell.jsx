@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
@@ -15,6 +14,7 @@ import {
   Server,
   Shield,
   ShoppingBag,
+  Sparkles,
   Ticket,
   Timer,
   Users,
@@ -47,12 +47,14 @@ const NAV = {
     { heading: "Service desk work" },
     { to: "/agent/tickets", label: "Tickets", icon: Ticket },
     { to: "/agent/requests", label: "Requests", icon: ClipboardList },
+    { to: "/agent/assistant", label: "AI Assist", icon: Sparkles },
   ],
 
   agent: [
     { to: "/agent", label: "Dashboard", icon: LayoutGrid, end: true },
     { to: "/agent/tickets", label: "Tickets", icon: Ticket },
     { to: "/agent/requests", label: "Requests", icon: ClipboardList },
+    { to: "/agent/assistant", label: "AI Assist", icon: Sparkles },
   ],
 
   customer: [

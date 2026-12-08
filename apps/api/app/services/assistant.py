@@ -26,8 +26,8 @@ from app.config import get_settings
 
 logger = logging.getLogger(__name__)
 
-_TIMEOUT = 30.0
-_MAX_TOKENS = 800
+_TIMEOUT = 120.0
+_MAX_TOKENS = 300
 
 _SYSTEM_PROMPT = """You are an IT service-desk assistant helping a support agent \
 resolve a ticket. You will receive:

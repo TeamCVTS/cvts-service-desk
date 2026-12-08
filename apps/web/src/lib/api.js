@@ -71,6 +71,7 @@ export const api = {
   changeTicketStatus: (id, status, extra = {}) => request("PATCH", `/tickets/${id}/status`, { status, ...extra }),
   assignTicket: (id, assignee_user_id) => request("PATCH", `/tickets/${id}/assignee`, { assignee_user_id }),
   patchTicket: (id, body) => request("PATCH", `/tickets/${id}`, body),
+  suggestTicket: (id) => request("POST", `/tickets/${id}/suggest`),
   listActivities: (id) => request("GET", `/tickets/${id}/activities`),
   addActivity: (id, kind, body) => request("POST", `/tickets/${id}/activities`, { kind, body }),
 

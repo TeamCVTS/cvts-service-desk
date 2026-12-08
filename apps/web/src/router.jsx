@@ -5,6 +5,7 @@ import RequireArea from "./components/layout/RequireArea";
 import Shell from "./components/layout/Shell";
 import { Spinner } from "./components/ui";
 import LoginPage from "./pages/LoginPage";
+import AssistantPage from "./pages/agent/AssistantPage";
 
 const AdminOverview = lazy(() => import("./pages/admin/OverviewPage"));
 const UsersPage = lazy(() => import("./pages/admin/UsersPage"));
@@ -86,6 +87,7 @@ export default function AppRouter() {
             <Route path="tickets/:id" element={<AgentTicketDetail />} />
             <Route path="requests" element={<AgentRequests />} />
             <Route path="requests/:id" element={<RequestDetail mode="staff" />} />
+            <Route path="assistant" element={<AssistantPage />} />
           </Route>
         </Route>
 
